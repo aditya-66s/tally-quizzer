@@ -6,6 +6,9 @@ Each version's section becomes its release notes, which Tally shows under **What
 
 **Sync straight with Google Drive.** Tally can now sign in to Google and save to your Drive itself, over the internet, so a save reaches your other computer without waiting for the Google Drive app. To switch, open Settings → Sync on each computer and choose **Switch to Google Drive sign-in**. Tally makes its own **Tally sync** folder in your Drive and can only see the files it makes there.
 
+**Fixes:**
+- Tally could freeze for a while when it synced through a folder kept by Google Drive for desktop (or another sync app that keeps files online-only). Opening a file that was still downloading held up the whole app. Tally now reads and writes the sync folder in the background, and only reads a computer's saved state again when it has changed.
+
 ## 1.7.2
 
 **Fixes:**

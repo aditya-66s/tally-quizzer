@@ -146,12 +146,28 @@ function parseHead(buf: Buffer | null): Head | null {
 const STATE_NAME = /^state(-[A-Za-z0-9-]+)?\.json$/
 export const deviceStateName = (id: string): string => `state-${id}.json`
 
-/** Every saved state in the folder: one per computer, and the shared one older versions write. */
-export async function readHeads(store: RemoteStore): Promise<Head[]> {
-  const names = new Set([STATE_FILE, ...(await store.list()).map((f) => f.name).filter((n) => STATE_NAME.test(n))])
+/** State files already read, by name, with the size and time they had then. */
+export type HeadCache = Map<string, { stamp: string; head: Head | null }>
+
+/**
+ * Every saved state in the folder: one per computer, and the shared one older versions write.
+ * With a cache, a file is read again only when its size or time has changed, so frequent
+ * checks cost one listing.
+ */
+export async function readHeads(store: RemoteStore, cache?: HeadCache, listed?: RemoteFile[]): Promise<Head[]> {
+  const files = (listed ?? (await store.list())).filter((f) => STATE_NAME.test(f.name))
+  const stamps = new Map(files.map((f) => [f.name, `${f.modifiedAt}|${f.bytes}`]))
+  const names = new Set([STATE_FILE, ...stamps.keys()])
   const out = new Map<string, Head>()
   for (const name of names) {
-    const h = parseHead(await store.read(name))
+    const stamp = stamps.get(name) ?? 'missing'
+    const hit = cache?.get(name)
+    let h: Head | null
+    if (hit && hit.stamp === stamp) h = hit.head
+    else {
+      h = parseHead(await store.read(name))
+      cache?.set(name, { stamp, head: h })
+    }
     if (h && !out.has(h.rev)) out.set(h.rev, h)
   }
   return [...out.values()]
@@ -272,14 +288,17 @@ export class SyncEngine {
     return this.o.store
   }
 
+  private headCache: HeadCache = new Map()
+
   async check(base: Base): Promise<Assessment> {
-    const heads = await readHeads(this.o.store)
+    const listed = await this.o.store.list()
+    const heads = await readHeads(this.o.store, this.headCache, listed)
     // Saved by Tally 1.7.0 or earlier on this computer: give it this computer's own state file,
     // so the other computers see it even if the shared file reaches them as someone else's.
     const mine = deviceStateName(this.o.device.id)
-    if (!(await this.o.store.read(mine))) {
-      const legacy = parseHead(await this.o.store.read(STATE_FILE))
-      if (legacy && legacy.device.id === this.o.device.id) await this.o.store.write(mine, Buffer.from(JSON.stringify(legacy, null, 2)))
+    if (!listed.some((f) => f.name === mine)) {
+      const legacy = heads.find((h) => h.device.id === this.o.device.id)
+      if (legacy) await this.o.store.write(mine, Buffer.from(JSON.stringify(legacy, null, 2)))
     }
     return assess(pickHead(heads), base, readClock(this.o.db()))
   }

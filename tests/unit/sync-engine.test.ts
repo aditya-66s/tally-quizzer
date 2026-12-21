@@ -213,6 +213,30 @@ describe('sync when both computers saved before the folder caught up', () => {
     expect(desktop.attempts()).toEqual(['2026-12-18'])
   })
 
+  it('reads a computer’s state file again only when it has changed', async () => {
+    const folder = tmpDir()
+    const desktop = new Computer('Desktop', folder)
+    const laptop = new Computer('MacBook', folder)
+    seed(desktop)
+    expect(await desktop.sync()).toBe('pushed')
+    expect(await laptop.sync()).toBe('pulled')
+    const reads: string[] = []
+    const store = laptop.engine.store
+    const read = store.read.bind(store)
+    store.read = (name: string) => {
+      reads.push(name)
+      return read(name)
+    }
+    expect(await laptop.sync()).toBe('same')
+    expect(await laptop.sync()).toBe('same')
+    expect(reads.filter((n) => n.startsWith('state'))).toEqual([])
+
+    desktop.take(desktop.quizId(), '2026-12-21T09:00:00.000Z')
+    expect(await desktop.sync()).toBe('pushed')
+    expect(await laptop.sync()).toBe('pulled')
+    expect(new Set(reads.filter((n) => n.startsWith('state')))).toEqual(new Set(['state-desktop.json', 'state.json']))
+  })
+
   it('takes the newest save that nothing follows on from', () => {
     const h = (rev: string, savedAt: string, lineage: string[]): Head => ({ rev, savedAt, lineage: [...lineage, rev] }) as unknown as Head
     const a = h('a', '2026-01-01T00:00:00Z', [])

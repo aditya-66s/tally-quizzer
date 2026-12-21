@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -90,6 +91,24 @@ describe('folder store', () => {
     expect((await store.list()).map((f) => f.name)).toEqual(['state.json'])
     expect(await store.read('nope.json')).toBeNull()
     await expect(store.read('../escape')).rejects.toThrow()
+  })
+
+  // A sync app such as Google Drive for desktop can keep a file online-only, so opening it waits
+  // while it downloads. A named pipe waits the same way, until something writes to it.
+  it.skipIf(process.platform === 'win32')('keeps the app running while a file is slow to open', async () => {
+    const dir = tmpDir()
+    execFileSync('mkfifo', [path.join(dir, 'state-slow.json')])
+    const store = new FolderStore(dir)
+    let done = false
+    const reading = store.read('state-slow.json').then((b) => {
+      done = true
+      return b
+    })
+    // The app carries on while the file is still on its way.
+    await new Promise((r) => setTimeout(r, 50))
+    expect(done).toBe(false)
+    await fs.promises.writeFile(path.join(dir, 'state-slow.json'), '{"arrived":true}')
+    expect((await reading)?.toString()).toBe('{"arrived":true}')
   })
 
   it('is offline when the folder is not there', async () => {

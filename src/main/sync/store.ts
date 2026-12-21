@@ -1,4 +1,4 @@
-import fs from 'node:fs'
+import fsp from 'node:fs/promises'
 import path from 'node:path'
 
 /**
@@ -35,24 +35,33 @@ function checkName(name: string): string {
   return name
 }
 
+/**
+ * A folder kept in sync by another app. Every call works in the background: a sync app such as
+ * Google Drive for desktop can keep files online-only, so opening one may wait while it
+ * downloads, and that must never hold up the app.
+ */
 export class FolderStore implements RemoteStore {
   readonly kind = 'folder' as const
   constructor(readonly dir: string) {}
 
-  private available(): void {
-    if (!fs.existsSync(this.dir)) {
+  private async available(): Promise<void> {
+    try {
+      await fsp.access(this.dir)
+    } catch {
       throw new OfflineError('The sync folder could not be found. It may be on a drive that is not connected.')
     }
   }
 
   async list(): Promise<RemoteFile[]> {
-    this.available()
-    const out: RemoteFile[] = []
-    for (const name of fs.readdirSync(this.dir)) {
+    await this.available()
+    const names = (await fsp.readdir(this.dir)).filter(
       // Skip half-written files from this app and from sync apps.
-      if (name.endsWith('.partial') || name.startsWith('.') || !SAFE_NAME.test(name)) continue
+      (name) => !name.endsWith('.partial') && !name.startsWith('.') && SAFE_NAME.test(name)
+    )
+    const out: RemoteFile[] = []
+    for (const name of names) {
       try {
-        const st = fs.statSync(path.join(this.dir, name))
+        const st = await fsp.stat(path.join(this.dir, name))
         if (st.isFile())
           out.push({
             name,
@@ -67,9 +76,9 @@ export class FolderStore implements RemoteStore {
   }
 
   async read(name: string): Promise<Buffer | null> {
-    this.available()
+    await this.available()
     try {
-      return fs.readFileSync(path.join(this.dir, checkName(name)))
+      return await fsp.readFile(path.join(this.dir, checkName(name)))
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null
       throw e
@@ -77,16 +86,16 @@ export class FolderStore implements RemoteStore {
   }
 
   async write(name: string, data: Buffer): Promise<void> {
-    this.available()
+    await this.available()
     const dest = path.join(this.dir, checkName(name))
     const tmp = `${dest}.partial`
-    fs.writeFileSync(tmp, data)
-    fs.renameSync(tmp, dest)
+    await fsp.writeFile(tmp, data)
+    await fsp.rename(tmp, dest)
   }
 
   async remove(name: string): Promise<void> {
-    this.available()
-    fs.rmSync(path.join(this.dir, checkName(name)), { force: true })
+    await this.available()
+    await fsp.rm(path.join(this.dir, checkName(name)), { force: true })
   }
 }
 
