@@ -71,6 +71,14 @@ jobs:
         env:
           TALLY_GOOGLE_CLIENT_ID: ${{ secrets.TALLY_GOOGLE_CLIENT_ID }}
           TALLY_GOOGLE_CLIENT_SECRET: ${{ secrets.TALLY_GOOGLE_CLIENT_SECRET }}
+      - name: Google sign-in included?
+        shell: bash
+        run: |
+          if grep -rqF '.apps.googleusercontent.com' out/main; then
+            echo "::notice::Google sign-in is included: this build can sync straight with Google Drive."
+          else
+            echo "::warning::Google sign-in is not in this build (the TALLY_GOOGLE_CLIENT_ID secret is not set), so it offers folder sync only."
+          fi
       # Each OS builds natively on its own runner; nothing is cross-compiled.
       - run: npx electron-builder ${{ matrix.builder }} --publish never
         env:

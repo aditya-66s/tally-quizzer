@@ -2,6 +2,10 @@
 
 Each version's section becomes its release notes, which Tally shows under **What's new** when it offers the update.
 
+## 1.7.3
+
+**Sync straight with Google Drive.** Tally can now sign in to Google and save to your Drive itself, over the internet, so a save reaches your other computer without waiting for the Google Drive app. To switch, open Settings → Sync on each computer and choose **Switch to Google Drive sign-in**. Tally makes its own **Tally sync** folder in your Drive and can only see the files it makes there.
+
 ## 1.7.2
 
 **Fixes:**
