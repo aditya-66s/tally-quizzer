@@ -654,6 +654,83 @@ export interface ReviewSchedule {
   overdueDays: number
 }
 
+/** A share worked out from `of` chances: null when there were none. */
+export interface Rate {
+  percent: number | null
+  of: number
+}
+
+/** How much you have studied and how well it is working, for one module or all of them. */
+export interface StudyNumbers {
+  /** Seconds spent in quizzes, practice and sets, by when they were started (local time). */
+  time: { today: number; week: number; month: number; all: number; perActiveDay: number | null }
+  days: {
+    /** Days with any study. */
+    active: number
+    last30: number
+    /** Days in a row up to today (or up to yesterday, if not yet today). */
+    streak: number
+    longest: number
+    today: boolean
+    lastAt: string | null
+  }
+  volume: {
+    /** Questions answered in finished quizzes, practice runs and sets. */
+    answered: number
+    answeredWeek: number
+    quizzes: number
+    practice: number
+    sets: number
+    marks: number
+  }
+  /** Questions in the module's current quizzes, and how many you have answered at least once. */
+  coverage: { seen: number; questions: number; topicsSeen: number; topics: number }
+  /**
+   * Each current question by its review box: secure (right enough times to wait a week or
+   * more), learning, shaky (the last answer was wrong or only partly right), or not tried.
+   */
+  mastery: { secure: number; learning: number; shaky: number; unseen: number }
+  effect: {
+    /** Marks scored out of marks available, over every finished answer. */
+    accuracy: number | null
+    accuracy30: number | null
+    accuracyPrev30: number | null
+    /** Right the first time you met a question. */
+    firstTry: Rate
+    /** Right the next time, after getting it wrong. */
+    fixed: Rate
+    /** Still right a week or more after getting it right. */
+    kept: Rate
+    /** Points gained from the first to the latest attempt, averaged over quizzes taken twice or more. */
+    improvement: { points: number | null; quizzes: number }
+    marksPerHour: number | null
+    secondsPerQuestion: number | null
+    /** Choice questions where you changed your answer, against those you didn't: share right. */
+    changedAnswer: Rate
+    firstAnswer: Rate
+  }
+}
+
+export interface ModuleStudyRow {
+  moduleId: number
+  name: string
+  colour: ModuleColour
+  seconds: number
+  secondsWeek: number
+  answered: number
+  accuracy: number | null
+  questions: number
+  seen: number
+  secure: number
+  due: number
+  lastAt: string | null
+}
+
+export interface StudyStats extends StudyNumbers {
+  /** Every module, for comparing them: only when the numbers are for all modules. */
+  modules: ModuleStudyRow[]
+}
+
 /** A module's study state: what is due, mistakes, topics, sources and traps. */
 export interface StudyOverview {
   /** Questions across the module's quizzes (each once, by id), and how many you have answered. */

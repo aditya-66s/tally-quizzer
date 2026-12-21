@@ -21,6 +21,7 @@ import type {
   AttemptSession,
   BootState,
   Dashboard,
+  StudyStats,
   DataInfo,
   DateRange,
   FolderInspection,
@@ -101,6 +102,7 @@ export interface IpcContract {
   'attempts:startSet': [StartSetRequest, AttemptSession]
 
   'stats:dashboard': [{ moduleId: number | null; range: DateRange }, Dashboard]
+  'stats:study': [{ moduleId: number | null }, StudyStats]
   'history:list': [HistoryFilter, AttemptListRow[]]
   'history:export': [HistoryFilter, { saved: boolean; path?: string; rows?: number }]
   'export:attempt': [{ id: number; format: ExportFormat }, { saved: boolean; path?: string; rows?: number }]
@@ -230,6 +232,7 @@ export const CHANNELS = [
   'attempts:inProgress',
   'attempts:startSet',
   'stats:dashboard',
+  'stats:study',
   'history:list',
   'history:export',
   'export:attempt',

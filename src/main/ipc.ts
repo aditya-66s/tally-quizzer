@@ -41,6 +41,7 @@ import * as study from './services/study'
 import { answerRows, formatAnswers, historyAttemptIds } from './services/exportData'
 import * as attempts from './services/attempts'
 import * as analytics from './services/analytics'
+import { studyStats } from './services/stats'
 import * as materials from './services/materials'
 import * as drafts from './services/drafts'
 import { claudeStatus, installInDesktop, openClaudeDesktop, removeFromDesktop } from './claude'
@@ -581,6 +582,7 @@ export function registerIpc(): void {
     z.object({ moduleId: id.nullable(), range: z.enum(['30d', '90d', '1y', 'all']) }).strict(),
     (req) => analytics.dashboard(requireDb().db, req.moduleId, req.range)
   )
+  handle('stats:study', z.object({ moduleId: id.nullable() }).strict(), (req) => studyStats(requireDb().db, req.moduleId))
   handle('history:list', historyFilter, (req) => analytics.history(requireDb().db, req as HistoryFilter))
   handle('history:export', historyFilter, async (req, e) => {
     const rows = analytics.history(requireDb().db, req as HistoryFilter)
@@ -814,7 +816,7 @@ export function registerIpc(): void {
   handle('claude:status', null, () => claudeStatus(requireDb().db))
   handle(
     'claude:setPermissions',
-    z.object({ progress: z.boolean(), materials: z.boolean(), createQuiz: z.boolean(), addMaterial: z.boolean() }).partial().strict(),
+    z.object({ progress: z.boolean(), materials: z.boolean(), createQuiz: z.boolean(), addMaterial: z.boolean(), markAnswers: z.boolean() }).partial().strict(),
     (req) => {
       const { db } = requireDb()
       writePermissions(db, req)
