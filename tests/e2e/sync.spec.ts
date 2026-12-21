@@ -195,7 +195,11 @@ test.describe('sync between computers', () => {
       await nav(b.page, 'Modules').click()
       await expect(b.page.getByRole('heading', { level: 1, name: 'Modules' })).toBeVisible()
       await expect(b.page.locator('#main').getByRole('link', { name: 'Cell Biology' })).toBeVisible()
+      const snapshots = (): string[] => [...google.files.values()].map((f) => f.name).filter((n) => n.startsWith('snapshot-'))
+      const before = snapshots()
       await takeSample(b.page, 'Cell Biology')
+      // The laptop saves its quiz to Drive (a new snapshot) before it closes.
+      await expect.poll(() => snapshots().some((n) => !before.includes(n)), { timeout: 20_000 }).toBe(true)
       expect(b.consoleErrors).toEqual([])
       await close(b)
 
