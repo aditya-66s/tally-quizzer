@@ -45,6 +45,9 @@ for (const theme of ['light', 'dark'] as const) {
         await page.waitForTimeout(900)
         await shot(name)
       }
+      await scrollTo('#study-h', 'dashboard-study')
+      await page.locator('#main').evaluate((m) => m.scrollBy(0, 560))
+      await shot('dashboard-study-lower')
       await scrollTo('#time-h', 'dashboard-time')
       await scrollTo('#pat-h', 'dashboard-patterns')
       await page.locator('#main').evaluate((m) => m.scrollTo(0, 0))
@@ -54,6 +57,7 @@ for (const theme of ['light', 'dark'] as const) {
       await shot('dashboard-weekly')
       await go('#/modules', 'modules', '.page-title')
       await go('#/modules/1', 'module', '.page-title')
+      await scrollTo('#study-h', 'module-study')
       await go('#/quiz/4', 'quiz-setup', '[data-testid=start-quiz]')
       await scrollTo('#qt-h', 'quiz-timing')
       await go('#/history', 'history', 'table')

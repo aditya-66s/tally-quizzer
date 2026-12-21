@@ -7,6 +7,7 @@ import { LineChart } from '../components/LineChart'
 import { Bars, CountUp, Donut, HBars, Heatmap, Scatter } from '../components/Charts'
 import { ModuleDialog, nextColour } from '../components/ModuleForm'
 import { RichText } from '../components/RichText'
+import { StudyNumbersSection } from '../components/StudyNumbers'
 import { Empty, ErrorNote, Loading, Score, Segmented, Swatch, Trend, useLoad, useToast } from '../components/ui'
 import { fmtDuration, fmtNumber, fmtPct, fmtRelative, fmtRelativeInline, plural } from '../lib/format'
 import { go, href } from '../lib/router'
@@ -306,7 +307,6 @@ export function Dashboard() {
     return <FirstRun onChanged={reload} hasModule={data.hasAnyModule} />
   }
 
-  const t = data.totals
   return (
     <div className="page dashboard">
       <header className="page-head dash-head">
@@ -341,24 +341,7 @@ export function Dashboard() {
         </section>
       ) : null}
 
-      <dl className="stat-strip stat-strip-wide" aria-label="Totals">
-        <div>
-          <dt>Attempts</dt>
-          <dd className="num"><CountUp value={t.attempts} format={(n) => fmtNumber(Math.round(n))} /></dd>
-        </div>
-        <div>
-          <dt>Questions answered</dt>
-          <dd className="num"><CountUp value={t.questionsAnswered} format={(n) => fmtNumber(Math.round(n))} /></dd>
-        </div>
-        <div>
-          <dt>Time studied</dt>
-          <dd className="num"><CountUp value={t.secondsStudied} format={(n) => fmtDuration(n)} /></dd>
-        </div>
-        <div>
-          <dt>Modules</dt>
-          <dd className="num">{fmtNumber(data.modules.length)}</dd>
-        </div>
-      </dl>
+      <StudyNumbersSection moduleId={null} />
 
       <section className="section" aria-labelledby="chart-h">
         <div className="section-head">

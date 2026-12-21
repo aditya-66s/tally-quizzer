@@ -28,6 +28,7 @@ Everything stays on your computer in a single file you choose. There is no accou
 - Exam presets (FC1, CS1, ELA) that set a quiz up like the real exam and check the file at import; a settings file beside the CSV can choose one.
 - Practice sets drawn from all of a module's quizzes, by topic, source or trap and weighted to weak topics; "Redo my mistakes"; spaced-repetition review; each question's history followed by its id.
 - Pace against the exam's target per question, traps fallen for, and every answer exportable as CSV or JSON.
+- Study numbers, overall and per module: time today, this week and in all, streaks, questions answered; right first time, fixed after a mistake, still right a week later, gain from retaking, marks an hour; how many questions are secure, learning, shaky or not tried; and a table comparing your modules.
 - A dashboard with score trends (per attempt, weekly or as a spread), a twelve-week activity calendar, time by module, and time against accuracy by topic; module pages; and a filterable, exportable history.
 - Light and dark themes.
 

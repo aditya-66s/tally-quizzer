@@ -220,6 +220,24 @@ test.describe('packaged app', () => {
     await nav(r.page, 'History').click()
     await expect(r.page.locator('table tbody tr')).toHaveCount(2)
     await expect(r.page.getByText('2 attempts')).toBeVisible()
+
+    // Your study, on the dashboard: how much, whether it is working, and the module compared.
+    await nav(r.page, 'Dashboard').click()
+    const study = r.page.getByTestId('study-numbers')
+    await expect(study.getByTestId('study-quantity')).toContainText('Questions answered24')
+    await expect(study.getByTestId('study-quantity')).toContainText('2 quizzes')
+    await expect(study.getByTestId('study-streak')).toContainText('1 day')
+    await expect(study.getByTestId('study-effect')).toContainText('Right first time92%Out of 12 questions')
+    await expect(study.getByTestId('study-effect')).toContainText('Fixed after a mistake100%Out of 1 retry')
+    await expect(study.getByTestId('study-effect')).toContainText('Gain from retaking+6 pts')
+    await expect(study.getByTestId('study-mastery')).toContainText('Learning 12Shaky 0Not tried 0')
+    await expect(study.getByTestId('study-modules').locator('tbody tr')).toHaveCount(1)
+    await expect(study.getByTestId('study-modules')).toContainText('Foundations')
+    // …and on the module's own page, without the comparison.
+    await study.getByTestId('study-modules').getByRole('link', { name: 'Foundations' }).click()
+    await expect(r.page.getByTestId('study-numbers').getByTestId('study-quantity')).toContainText('Questions answered24')
+    await expect(r.page.getByTestId('study-modules')).toHaveCount(0)
+    expect(r.consoleErrors).toEqual([])
     await close(r)
   })
 

@@ -193,6 +193,7 @@ test.describe('sync between computers', () => {
       await expect(b.page.getByText('Step 3 of 3')).toBeVisible()
       await finishOnboarding(b.page)
       await nav(b.page, 'Modules').click()
+      await expect(b.page.getByRole('heading', { level: 1, name: 'Modules' })).toBeVisible()
       await expect(b.page.locator('#main').getByRole('link', { name: 'Cell Biology' })).toBeVisible()
       await takeSample(b.page, 'Cell Biology')
       expect(b.consoleErrors).toEqual([])

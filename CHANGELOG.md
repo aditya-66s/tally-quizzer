@@ -2,6 +2,14 @@
 
 Each version's section becomes its release notes, which Tally shows under **What's new** when it offers the update.
 
+## 1.8.0
+
+**Your study.** The dashboard and each module page have a new **Your study** section:
+- **How much:** time today, this week, this month and in all, time per study day, your streak and longest streak, questions answered, and the quizzes, practice runs and sets you have finished.
+- **Is it working?** Your score over the last 30 days against the 30 before, how often you get a question right first time, fix it after a mistake, and still get it right a week later; the points you gain by retaking a quiz; marks an hour and time per question; and whether changing your answer on choose-one questions tends to help.
+- **How much you know:** how many questions are secure, learning, shaky or not tried yet, and how many questions and topics you have tried.
+- **Modules compared,** on the dashboard: time this week and in all, questions answered, score, questions tried, secure and due for each module.
+
 ## 1.7.4
 
 **Fixes:**

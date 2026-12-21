@@ -426,6 +426,13 @@ export function HelpPage({ section }: { section: string | null }) {
                 for FC1, 2 h ÷ 25 = 4.8 min for CS1). Turn on “Show whether I’m on pace” for a note by the clock.
               </li>
               <li>
+                <strong>Your study</strong>, on the dashboard and each module page, counts your time (today, this week, this month, all time), your
+                streak, and the questions and quizzes you have finished. It also shows whether it is working: your score over the last 30 days against the
+                30 before, how often you get a question right first time, fix it after a mistake and still get it right a week later, the points you gain
+                by retaking a quiz, and marks an hour. <strong>Secure</strong> questions have been right enough times to wait a week or more for review;{' '}
+                <strong>shaky</strong> ones were wrong last time.
+              </li>
+              <li>
                 <strong>Export</strong> an attempt from its results, or every answer from History, as CSV or JSON: question id, topic, traps, source, your
                 answer, the right answer, score, time and date.
               </li>

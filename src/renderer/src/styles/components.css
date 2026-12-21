@@ -1767,3 +1767,203 @@ mark.hl,
   display: block;
   margin-bottom: 2px;
 }
+
+/* ------------------------------------------------------------------ */
+/* Your study: stat tiles, the mastery bar and coverage meters          */
+
+.study-sub {
+  margin: 22px 0 10px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.study-numbers .section-head + .study-sub {
+  margin-top: 6px;
+}
+.study-streak-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.kpi {
+  min-width: 0;
+  padding: 12px 14px 13px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+}
+.kpi dt {
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--ink-3);
+}
+.kpi dd {
+  margin: 0;
+}
+.kpi-value {
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.kpi-sub {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+.study-note {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.kpi-delta.delta-up {
+  color: var(--good-text);
+}
+.kpi-delta.delta-down {
+  color: var(--bad-text);
+}
+
+/* Mastery: one hue, more secure is stronger; "not tried" is grey. */
+:root {
+  --mastery-secure: #2447f9;
+  --mastery-learning: #7d92fb;
+  --mastery-shaky: #bcc7fd;
+  --mastery-unseen: #dfe3e8;
+}
+:root[data-theme='dark'] {
+  --mastery-secure: #a9b8ff;
+  --mastery-learning: #6a80e8;
+  --mastery-shaky: #3a4a9c;
+  --mastery-unseen: #2f3540;
+}
+.study-know {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 28px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .study-know {
+    grid-template-columns: 1fr;
+  }
+}
+.mastery-bar {
+  display: flex;
+  gap: 2px;
+  height: 28px;
+}
+.mastery-part {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-left: 8px;
+  border-radius: 4px;
+  font-size: 12.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.part-secure {
+  background: var(--mastery-secure);
+  color: #fff;
+}
+.part-learning {
+  background: var(--mastery-learning);
+  color: #14171f;
+}
+.part-shaky {
+  background: var(--mastery-shaky);
+  color: #14171f;
+}
+.part-unseen {
+  background: var(--mastery-unseen);
+  color: #14171f;
+}
+:root[data-theme='dark'] .part-secure,
+:root[data-theme='dark'] .part-learning {
+  color: #14171f;
+}
+:root[data-theme='dark'] .part-shaky,
+:root[data-theme='dark'] .part-unseen {
+  color: #fff;
+}
+.mastery-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.mastery-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mastery-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.meters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.meter-row {
+  display: grid;
+  grid-template-columns: 120px minmax(60px, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+}
+.meter-name {
+  color: var(--ink-2);
+}
+.meter {
+  position: relative;
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+.meter-thin {
+  height: 6px;
+}
+.meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.meter-figure {
+  font-variant-numeric: tabular-nums;
+}
+.study-table .tried-col {
+  min-width: 150px;
+}
+.tried-cell {
+  display: grid;
+  grid-template-columns: minmax(50px, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+@media (max-width: 1180px) {
+  .study-table .opt-col {
+    display: none;
+  }
+}

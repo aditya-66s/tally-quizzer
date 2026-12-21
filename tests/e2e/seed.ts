@@ -63,7 +63,9 @@ function takeAt(db: DB, quizId: number, when: Date, skill: number, rand: () => n
     const selected = right ? correct : q.type === 'single' ? [wrong[Math.floor(rand() * wrong.length)]] : [correct[0], wrong[0]]
     attempts.saveAnswer(db, { attemptId: id, questionId: q.id, selected })
     const secs = 10 + Math.floor(rand() * 40)
-    db.prepare('UPDATE responses SET time_spent_seconds = ? WHERE attempt_id = ? AND question_id = ?').run(secs, id, q.id)
+    // Now and then a change of mind on a choose-one question (kept off rand() so the rest stays the same).
+    const changes = q.type === 'single' && secs % 5 === 0 ? 1 : 0
+    db.prepare('UPDATE responses SET time_spent_seconds = ?, answer_changes = ? WHERE attempt_id = ? AND question_id = ?').run(secs, changes, id, q.id)
   }
   const started = new Date(when.getTime() - minutes * 60_000)
   db.prepare('UPDATE attempts SET started_at = ?, duration_seconds = ? WHERE id = ?').run(started.toISOString(), minutes * 60, id)

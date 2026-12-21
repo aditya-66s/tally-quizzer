@@ -10,6 +10,7 @@ import { ModuleDialog } from '../components/ModuleForm'
 import { RichText } from '../components/RichText'
 import { StudySection } from '../components/Study'
 import { Dialog, Empty, ErrorNote, Field, Loading, Score, Toggle, Trend, useLoad, useToast } from '../components/ui'
+import { StudyNumbersSection } from '../components/StudyNumbers'
 import { fmtNumber, fmtPct, fmtRelative, fmtRelativeInline, plural } from '../lib/format'
 import { go, href } from '../lib/router'
 
@@ -108,6 +109,8 @@ export function ModulePage({ id }: { id: number }) {
           <dd>{fmtRelative(m.lastStudied)}</dd>
         </div>
       </dl>
+
+      <StudyNumbersSection moduleId={m.id} />
 
       <section className="section" aria-labelledby="q-h">
         <div className="section-head">
