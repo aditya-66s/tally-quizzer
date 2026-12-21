@@ -540,12 +540,28 @@ input[type='date'].input {
   font-size: 14px;
   box-shadow: var(--shadow-pop);
   animation: pop var(--dur) var(--ease);
+  pointer-events: auto;
+}
+.toast-close {
+  display: inline-flex;
+  margin: -4px -8px -4px 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+}
+.toast-close:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 16%, transparent);
 }
 
-.toast-good svg {
+.toast-good > svg {
   color: var(--good);
 }
-:root[data-theme='light'] .toast-good svg {
+:root[data-theme='light'] .toast-good > svg {
   color: #5fe0a8;
 }
 .toast-bad {

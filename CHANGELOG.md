@@ -2,6 +2,12 @@
 
 Each version's section becomes its release notes, which Tally shows under **What's new** when it offers the update.
 
+## 1.7.4
+
+**Fixes:**
+- Turning on **Mark written answers** in Settings → Claude said the request was not valid. It now turns on, so Claude can mark your written answers through Tally's connector.
+- The green **Synced** note in the sidebar closes by itself after a few seconds, or straight away with its **×**. It comes back when Tally saves or brings in progress, or when sync needs you. Messages that pop up at the bottom of the window can also be closed with their **×**.
+
 ## 1.7.3
 
 **Sync straight with Google Drive.** Tally can now sign in to Google and save to your Drive itself, over the internet, so a save reaches your other computer without waiting for the Google Drive app. To switch, open Settings → Sync on each computer and choose **Switch to Google Drive sign-in**. Tally makes its own **Tally sync** folder in your Drive and can only see the files it makes there.

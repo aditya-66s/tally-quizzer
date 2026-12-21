@@ -55,6 +55,8 @@ const capital = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1)
 // ---------------------------------------------------------------------------
 // Sidebar
 
+const SYNCED_NOTE_MS = 8000
+
 type Tone = 'good' | 'busy' | 'accent' | 'quiet' | 'warn'
 
 function sidebarText(s: SyncStatus): {
@@ -135,7 +137,27 @@ export function SyncSidebar() {
     const t = setInterval(() => tick((n) => n + 1), 30_000)
     return () => clearInterval(t)
   }, [])
+  // The green "Synced" note closes by itself after a few seconds, or with its ×. It comes back
+  // when something is saved or brought in, and whenever sync needs you; a routine check that
+  // finds nothing new keeps it closed.
+  const [closed, setClosed] = useState(false)
+  const state = status?.state
+  const activity = status?.activity
+  useEffect(() => {
+    if (!state) return
+    if (state === 'syncing') {
+      if (activity && activity !== 'checking') setClosed(false)
+      return
+    }
+    if (state !== 'synced') {
+      setClosed(false)
+      return
+    }
+    const t = setTimeout(() => setClosed(true), SYNCED_NOTE_MS)
+    return () => clearTimeout(t)
+  }, [state, activity, status?.lastSyncAt])
   if (!status || status.mode === 'off') return null
+  if (closed && (status.state === 'synced' || status.state === 'syncing')) return null
   const t = sidebarText(status)
   const onClick = async (): Promise<void> => {
     if (status.state === 'behind') {
@@ -148,13 +170,27 @@ export function SyncSidebar() {
     else go({ name: 'settings', section: 'sync' })
   }
   return (
-    <button type="button" className={`sync-chip tone-${t.tone}`} onClick={onClick} data-testid="sync-sidebar">
-      <span className="sync-dot" aria-hidden="true" />
-      <span className="sync-chip-text">
-        <span className="sync-chip-title">{t.title}</span>
-        <span className="sync-chip-sub">{t.sub}</span>
-      </span>
-    </button>
+    <div className="sync-chip-wrap">
+      <button type="button" className={`sync-chip tone-${t.tone}`} onClick={onClick} data-testid="sync-sidebar">
+        <span className="sync-dot" aria-hidden="true" />
+        <span className="sync-chip-text">
+          <span className="sync-chip-title">{t.title}</span>
+          <span className="sync-chip-sub">{t.sub}</span>
+        </span>
+      </button>
+      {status.state === 'synced' ? (
+        <button
+          type="button"
+          className="sync-chip-close"
+          aria-label="Close"
+          title="Close"
+          onClick={() => setClosed(true)}
+          data-testid="sync-sidebar-close"
+        >
+          <Icon name="close" size={14} />
+        </button>
+      ) : null}
+    </div>
   )
 }
 

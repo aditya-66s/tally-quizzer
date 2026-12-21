@@ -87,6 +87,9 @@ test.describe('sync between computers', () => {
     await expect(a.page.getByTestId('sync-folder')).toHaveText(syncDir)
     await expect(a.page.getByText('Kept in sync by Dropbox')).toBeVisible()
     await expect(sidebar(a.page)).toContainText('Synced to Dropbox')
+    // The green note can be closed.
+    await a.page.getByTestId('sync-sidebar-close').click()
+    await expect(sidebar(a.page)).toHaveCount(0)
     expect(fs.readdirSync(syncDir).some((f) => f.startsWith('snapshot-'))).toBe(true)
     expect(a.consoleErrors).toEqual([])
     await close(a)
@@ -103,6 +106,8 @@ test.describe('sync between computers', () => {
     await nav(b.page, 'Modules').click()
     await takeSample(b.page, 'Discrete Mathematics')
     await expect(sidebar(b.page)).toContainText('Synced to Dropbox')
+    // …and closes by itself after a few seconds.
+    await expect(sidebar(b.page)).toHaveCount(0, { timeout: 15_000 })
     expect(b.consoleErrors).toEqual([])
     await close(b)
 

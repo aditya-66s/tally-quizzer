@@ -1276,6 +1276,13 @@ test.describe('packaged app', () => {
     const settings = r.page.getByTestId('claude-settings')
     await expect(settings.getByTestId('claude-status')).toContainText('Claude last used Tally: today')
     await expect(settings.getByTestId('claude-code-command')).toContainText('claude mcp add tally')
+    // Every permission can be turned on and off from here, marking written answers included.
+    const marking = settings.getByRole('switch', { name: /Mark written answers/ })
+    for (const want of [true, false]) {
+      if ((await marking.isChecked()) !== want) await marking.click({ force: true })
+      await expect(marking).toBeChecked({ checked: want })
+    }
+    await expect(r.page.getByText('not valid', { exact: false })).toHaveCount(0)
     await settings.getByRole('button', { name: 'Remove from Claude Desktop' }).click()
     await expect(settings.getByRole('button', { name: 'Remove from Claude Desktop' })).toHaveCount(0)
     const after = JSON.parse(fs.readFileSync(claudeConfig, 'utf8')) as { mcpServers: Record<string, unknown> }

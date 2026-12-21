@@ -331,6 +331,28 @@
 }
 
 /* Sync status in the sidebar */
+.sync-chip-wrap {
+  position: relative;
+}
+.sync-chip-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.sync-chip-close:hover {
+  color: var(--ink);
+  background: var(--rule-card);
+}
+.sync-chip-wrap:has(.sync-chip-close) .sync-chip {
+  padding-right: 32px;
+}
 .sync-chip {
   display: flex;
   align-items: flex-start;

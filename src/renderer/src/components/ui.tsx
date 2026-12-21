@@ -77,11 +77,15 @@ const ToastCtx = createContext<(text: string, tone?: Toast['tone']) => void>(() 
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
-  const push = useCallback((text: string, tone: Toast['tone'] = 'info') => {
-    const id = Date.now() + Math.random()
-    setToasts((t) => [...t.slice(-2), { id, text, tone }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === 'bad' ? 7000 : 4000)
-  }, [])
+  const drop = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), [])
+  const push = useCallback(
+    (text: string, tone: Toast['tone'] = 'info') => {
+      const id = Date.now() + Math.random()
+      setToasts((t) => [...t.slice(-2), { id, text, tone }])
+      setTimeout(() => drop(id), tone === 'bad' ? 7000 : 4000)
+    },
+    [drop]
+  )
   return (
     <ToastCtx.Provider value={push}>
       {children}
@@ -90,6 +94,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div key={t.id} className={`toast toast-${t.tone}`}>
             {t.tone === 'good' ? <Icon name="check" size={16} /> : t.tone === 'bad' ? <Icon name="warning" size={16} /> : null}
             <span>{t.text}</span>
+            <button type="button" className="toast-close" aria-label="Close" title="Close" onClick={() => drop(t.id)}>
+              <Icon name="close" size={14} />
+            </button>
           </div>
         ))}
       </div>
