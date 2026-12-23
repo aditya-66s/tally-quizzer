@@ -4,7 +4,7 @@ import { effectiveMode, markMatch, markOptionMarks, markQuestion, markShortAnswe
 import { blankMarking, markingTotal } from '../ai/mark'
 import { describeAnswer } from '../../shared/answers'
 import { readQuizSettings } from './quizSettings'
-import { paceSeconds, PRESETS } from '../../shared/presets'
+import { attemptPace } from '../../shared/presets'
 import { prefixImagePath, prefixImagePaths } from '../../shared/assets'
 import { historyByKey, paceOf, scheduleOf, trapCounts } from './study'
 import {
@@ -204,8 +204,8 @@ export function startAttempt(db: DB, req: StartAttemptRequest, random: () => num
   const quizSettings = readQuizSettings(db, req.quizId)
   // A retry of a practice set keeps the set's preset (the hidden quiz holding sets has none).
   const preset = quizSettings.preset ?? (isPractice ? (req.settings.preset ?? null) : null)
-  // Pace: the time limit (or the quiz's, or its preset's) spread over the questions.
-  const paceLimit = req.settings.timeLimitMinutes ?? quizSettings.timeLimitMinutes ?? (preset ? PRESETS[preset].timeLimitMinutes : null)
+  // Pace: the exam's, capped by this attempt's clock (or the quiz's time limit) over its questions.
+  const paceLimit = req.settings.timeLimitMinutes ?? quizSettings.timeLimitMinutes
   const s: AttemptSettings = {
     shuffleQuestions: req.settings.shuffleQuestions,
     shuffleOptions: req.settings.shuffleOptions && quizSettings.shuffleOptions,
@@ -219,7 +219,7 @@ export function startAttempt(db: DB, req: StartAttemptRequest, random: () => num
     practice,
     preset,
     warnUnanswered: req.settings.warnUnanswered !== undefined ? req.settings.warnUnanswered : quizSettings.warnUnanswered,
-    paceSeconds: paceSeconds(paceLimit, questionIds.length, preset),
+    paceSeconds: attemptPace(paceLimit, questionIds.length, preset),
     showPace: req.settings.showPace ?? quizSettings.showPace,
     ...(isPractice && req.settings.set
       ? { set: { ...req.settings.set, label: req.settings.set.label.startsWith('Retry: ') ? req.settings.set.label : `Retry: ${req.settings.set.label}` } }

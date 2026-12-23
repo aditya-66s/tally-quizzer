@@ -423,7 +423,8 @@ export function HelpPage({ section }: { section: string | null }) {
               </li>
               <li>
                 <strong>Pace</strong>: with a time limit, results compare your time per question and per topic with the exam’s target (2 h ÷ 10 = 12 min
-                for FC1, 2 h ÷ 25 = 4.8 min for CS1). Turn on “Show whether I’m on pace” for a note by the clock.
+                for FC1, 2 h ÷ 25 = 4.8 min for CS1), or with your own time limit spread over the quiz’s questions when that is tighter. Turn on “Show
+                whether I’m on pace” for a note by the clock.
               </li>
               <li>
                 <strong>Your study</strong>, on the dashboard and each module page, counts your time (today, this week, this month, all time), your

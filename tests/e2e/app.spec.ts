@@ -759,6 +759,12 @@ test.describe('packaged app', () => {
     await expect(r.page.getByTestId('quiz-preset')).toHaveText('CS1')
     await expect(r.page.getByTestId('scoring-explain')).toContainText('Full marks only for exactly the right answer')
     await expect(r.page.getByLabel('Time limit in minutes')).toHaveValue('120')
+    // The pace target: the exam's 4.8 minutes, unless your own clock is tighter (10 min for 5 questions).
+    await expect(r.page.getByText('Target 4m 48s a question, as in CS1.')).toBeVisible()
+    await r.page.getByLabel('Time limit in minutes').fill('10')
+    await expect(r.page.getByText('Target 2m 00s a question, to finish in 10 minutes.')).toBeVisible()
+    await r.page.getByLabel('Time limit in minutes').fill('120')
+    await expect(r.page.getByText('Target 4m 48s a question, as in CS1.')).toBeVisible()
 
     // Answer only the first question (B is right); the pace note is on, from the settings file.
     await r.page.getByTestId('start-quiz').click()

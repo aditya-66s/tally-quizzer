@@ -2,6 +2,12 @@
 
 Each version's section becomes its release notes, which Tally shows under **What's new** when it offers the update.
 
+## 1.8.1
+
+**Fixes:**
+- **On pace** could say you were behind when you weren't. With an exam preset, Tally divided your own time limit by the exam's number of questions rather than the quiz's: 30 minutes for a 10-question CS1 quiz gave a target of 1 min 12 s a question instead of 3 minutes. The target is now the exam's pace, or your own time limit spread over the quiz's questions when that is tighter. Results use the same target.
+- Once every question is answered, **On pace** no longer counts time for one more question.
+
 ## 1.8.0
 
 **Your study.** The dashboard and each module page have a new **Your study** section:

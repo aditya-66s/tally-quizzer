@@ -9,7 +9,7 @@ import { Icon } from '../components/Icon'
 import { Dialog, Empty, ErrorNote, Field, Loading, Score, Segmented, Swatch, Toggle, useLoad, useToast } from '../components/ui'
 import { fmtDate, fmtDuration, fmtMarks, plural } from '../lib/format'
 import { go, href } from '../lib/router'
-import { PRESETS, PRESET_IDS, paceSeconds, type PresetId } from '../../../shared/presets'
+import { attemptPace, PRESETS, PRESET_IDS, paceSeconds, type PresetId } from '../../../shared/presets'
 
 const MODES: MarkingMode[] = ['strict', 'moodle', 'custom', 'partial']
 const MODE_OPTIONS = MODES.map((m) => ({ value: m, label: SCORING_LABEL[m] }))
@@ -350,7 +350,11 @@ export function QuizSetup({ id }: { id: number }) {
                 checked={s.showPace === true}
                 onChange={(x) => setS({ ...s, showPace: x })}
                 label="Show whether I'm on pace"
-                description={`Target ${fmtDuration(paceSeconds(limit, data.version.questionCount, q.settings.preset) ?? 0)} a question${q.settings.preset ? `, as in ${q.settings.preset}` : ''}.`}
+                description={(() => {
+                  const target = attemptPace(limit, data.version.questionCount, q.settings.preset) ?? 0
+                  const exam = q.settings.preset ? paceSeconds(PRESETS[q.settings.preset].timeLimitMinutes, data.version.questionCount, q.settings.preset) : null
+                  return `Target ${fmtDuration(target)} a question${exam !== null && target === exam ? `, as in ${q.settings.preset}` : `, to finish in ${limit} minutes`}.`
+                })()}
               />
             ) : null}
           </div>

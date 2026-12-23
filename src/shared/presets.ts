@@ -107,3 +107,25 @@ export function paceSeconds(timeLimitMinutes: number | null, questions: number, 
   const n = (preset ? PRESETS[preset].questionCount : null) ?? questions
   return n > 0 ? Math.round(((timeLimitMinutes * 60) / n) * 10) / 10 : null
 }
+
+/**
+ * The target a question for one attempt: the exam's pace when the quiz has a preset, but never
+ * slower than the attempt's own clock allows (its time limit over its questions). Without a
+ * preset, the clock over the questions. Null with neither.
+ */
+export function attemptPace(timeLimitMinutes: number | null, questions: number, preset: PresetId | null = null): number | null {
+  const exam = preset ? paceSeconds(PRESETS[preset].timeLimitMinutes, questions, preset) : null
+  const own = timeLimitMinutes && questions > 0 ? Math.round(((timeLimitMinutes * 60) / questions) * 10) / 10 : null
+  if (exam === null) return own
+  if (own === null) return exam
+  return Math.min(exam, own)
+}
+
+/**
+ * On pace while the time used fits the budget for the questions answered plus the one in hand
+ * (no more than the whole quiz). `gap` is the seconds to spare, negative when behind.
+ */
+export function paceStatus(pace: number, answered: number, total: number, elapsed: number): { on: boolean; gap: number } {
+  const gap = Math.round(pace * Math.min(answered + 1, total) - elapsed)
+  return { on: gap >= 0, gap }
+}

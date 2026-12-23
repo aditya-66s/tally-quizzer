@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { paceStatus } from '../../../shared/presets'
 import type { AttemptSession, MatchAnswer, QuestionFeedback, SessionQuestion } from '../../../shared/types'
 import { api, errorCode, errorMessage } from '../api'
 import { Icon } from '../components/Icon'
@@ -337,8 +338,7 @@ export function TakeQuiz({ id }: { id: number }) {
   // Blank answers: worth a warning when a guess can't cost marks; no nagging when wrong ticks do.
   const blanks = session.settings.warnUnanswered ?? null
   const pace = session.settings.showPace && session.settings.paceSeconds ? session.settings.paceSeconds : null
-  // On pace while the time used fits the budget for the questions answered plus the one in hand.
-  const paceGap = pace !== null ? pace * (answered + 1) - elapsed : null
+  const paceGap = pace !== null ? paceStatus(pace, answered, total, elapsed).gap : null
 
   return (
     <QuizAssetsProvider assets={session.assets}>

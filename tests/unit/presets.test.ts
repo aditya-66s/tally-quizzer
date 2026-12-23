@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import { validateQuizCsv } from '../../src/main/csv/validate'
 import { parseSettingsFile, settingsFileNames } from '../../src/main/csv/settingsFile'
-import { paceSeconds, PRESETS, parsePresetId } from '../../src/shared/presets'
+import { attemptPace, paceSeconds, paceStatus, PRESETS, parsePresetId } from '../../src/shared/presets'
 import { applyPreset, readModuleSettings, readQuizSettings, setModuleSettings } from '../../src/main/services/quizSettings'
 import { commitImport, previewImport } from '../../src/main/services/quizzes'
 import { createModule } from '../../src/main/services/modules'
@@ -23,6 +23,28 @@ describe('presets', () => {
     expect(paceSeconds(120, 3, 'CS1')).toBe(288) // 4.8 minutes
     expect(paceSeconds(120, 40, 'ELA')).toBe(180) // ELA: 2 h over the questions there are
     expect(paceSeconds(null, 10, null)).toBeNull()
+  })
+
+  it("an attempt's target: the exam's pace, but never slower than its own clock allows", () => {
+    // Your own 30 minutes for 10 questions: 3 minutes each, not 30 min ÷ the exam's 25 questions.
+    expect(attemptPace(30, 10, 'CS1')).toBe(180)
+    expect(attemptPace(30, 10, 'FC1')).toBe(180)
+    // A generous clock keeps the exam's pace: 10 questions in 2 h is still 4.8 minutes in CS1.
+    expect(attemptPace(120, 10, 'CS1')).toBe(288)
+    expect(attemptPace(null, 10, 'FC1')).toBe(720)
+    // No preset: the clock over the questions.
+    expect(attemptPace(20, 8, null)).toBe(150)
+    expect(attemptPace(120, 40, 'ELA')).toBe(180)
+    expect(attemptPace(null, 10, null)).toBeNull()
+  })
+
+  it('on pace while the time used fits the questions answered plus the one in hand', () => {
+    expect(paceStatus(60, 0, 10, 30)).toEqual({ on: true, gap: 30 })
+    expect(paceStatus(60, 0, 10, 75)).toEqual({ on: false, gap: -15 })
+    expect(paceStatus(60, 3, 10, 200)).toEqual({ on: true, gap: 40 })
+    // With every question answered there is no question in hand: the budget is the whole quiz.
+    expect(paceStatus(60, 10, 10, 650)).toEqual({ on: false, gap: -50 })
+    expect(paceStatus(60, 10, 10, 600)).toEqual({ on: true, gap: 0 })
   })
 
   it('applying a preset sets its scoring, time limit and unanswered warning; explicit choices win', () => {
