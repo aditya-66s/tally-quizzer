@@ -10,6 +10,7 @@ export type Route =
   | { name: 'history'; moduleId: number | null; quizId: number | null }
   | { name: 'help'; section: string | null }
   | { name: 'settings'; section?: string | null }
+  | { name: 'viewer'; id: number; page?: number | null; back?: string | null }
   | { name: 'upload'; moduleId: number | null; materialIds?: number[]; quizId?: number | null; extend?: boolean }
 
 export function parseHash(hash: string): Route {
@@ -38,6 +39,8 @@ export function parseHash(hash: string): Route {
       return { name: 'help', section: parts[1] ?? null }
     case 'settings':
       return { name: 'settings', section: parts[1] ?? null }
+    case 'view':
+      return num(parts[1]) ? { name: 'viewer', id: num(parts[1]) as number, page: num(q.get('page')), back: q.get('back') } : { name: 'dashboard' }
     case 'upload':
       return {
         name: 'upload',
@@ -79,6 +82,13 @@ export function href(r: Route): string {
       return r.section ? `#/help/${r.section}` : '#/help'
     case 'settings':
       return r.section ? `#/settings/${r.section}` : '#/settings'
+    case 'viewer': {
+      const q = new URLSearchParams()
+      if (r.page) q.set('page', String(r.page))
+      if (r.back) q.set('back', r.back)
+      const s = q.toString()
+      return `#/view/${r.id}${s ? `?${s}` : ''}`
+    }
     case 'upload': {
       const q = new URLSearchParams()
       if (r.moduleId) q.set('module', String(r.moduleId))

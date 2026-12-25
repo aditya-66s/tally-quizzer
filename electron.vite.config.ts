@@ -1,6 +1,7 @@
 import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
-import { resolve } from 'node:path'
+import fs from 'node:fs'
+import { join, resolve } from 'node:path'
 import type { Plugin } from 'vite'
 import { CSP } from './src/main/window-csp'
 import pkg from './package.json'
@@ -12,6 +13,35 @@ function cspMeta(): Plugin {
     apply: 'build',
     transformIndexHtml(html) {
       return html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`)
+    }
+  }
+}
+
+/**
+ * The files PDF.js reads for some PDFs (character maps, the standard fonts a PDF may use without
+ * embedding them, and the JavaScript image decoders: the CSP allows no WebAssembly), copied into
+ * the app at pdfjs/ so nothing comes from the network.
+ */
+function pdfjsAssets(): Plugin {
+  const root = resolve(__dirname, 'node_modules/pdfjs-dist')
+  const pick: [string, RegExp][] = [
+    ['cmaps', /./],
+    ['standard_fonts', /./],
+    ['wasm', /_nowasm_fallback\.js$|^LICENSE/]
+  ]
+  const files = pick.flatMap(([dir, keep]) => fs.readdirSync(join(root, dir)).filter((f) => keep.test(f)).map((f) => `${dir}/${f}`))
+  return {
+    name: 'tally-pdfjs-assets',
+    generateBundle() {
+      for (const f of files) this.emitFile({ type: 'asset', fileName: `pdfjs/${f}`, source: fs.readFileSync(join(root, f)) })
+    },
+    configureServer(server) {
+      server.middlewares.use('/pdfjs/', (req, res, next) => {
+        const f = (req.url ?? '').replace(/^\//, '').replace(/\?.*$/, '')
+        if (!files.includes(f)) return next()
+        res.setHeader('Content-Type', f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream')
+        res.end(fs.readFileSync(join(root, f)))
+      })
     }
   }
 }
@@ -44,7 +74,7 @@ export default defineConfig({
   },
   renderer: {
     root: resolve(__dirname, 'src/renderer'),
-    plugins: [react(), cspMeta()],
+    plugins: [react(), cspMeta(), pdfjsAssets()],
     build: {
       rollupOptions: { input: { index: resolve(__dirname, 'src/renderer/index.html') } },
       assetsInlineLimit: 0

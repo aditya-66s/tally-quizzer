@@ -1030,6 +1030,29 @@ export interface GenerationInfo {
   materials: { materialId: number | null; label: string; filename: string; available: boolean }[]
 }
 
+/** A material opened in the viewer. */
+export interface ViewerMaterial {
+  id: number
+  moduleId: number
+  moduleName: string
+  moduleColour: ModuleColour
+  label: string
+  filename: string
+  kind: string
+  /** The text of each page (one page when the file has no pages). */
+  pages: string[]
+  /** What the file calls a page: "Page" in a PDF or Word file, "Slide" in a PowerPoint. */
+  pageWord: 'Page' | 'Slide' | null
+  /** Whether the original PDF is on this computer, so it can be shown as it looks. */
+  hasPdf: boolean
+}
+
+/** Preferences kept on this computer only. */
+export interface LocalPrefs {
+  /** Show "Open source" on a question whose source names one of the module's materials. */
+  sourceLinks: boolean
+}
+
 export interface MaterialRow {
   id: number
   moduleId: number

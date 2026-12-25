@@ -7,7 +7,7 @@ import type { Channel, IpcEnvelope, Req, Res } from '../shared/api'
 import { MAX_CSV_BYTES, RELEASES_URL } from '../shared/api'
 import { MAX_ASSET_BYTES, MAX_IMAGE_BYTES } from '../shared/assets'
 import { MAX_ZIP_BYTES, readCsvWithImages, unpackQuizZip } from './csv/bundle'
-import { MODULE_COLOURS, type HistoryFilter, type ImportResult, type MaterialRow } from '../shared/types'
+import { MODULE_COLOURS, type HistoryFilter, type ImportResult, type LocalPrefs, type MaterialRow } from '../shared/types'
 import {
   adopt,
   afterOpen,
@@ -45,6 +45,7 @@ import { studyStats } from './services/stats'
 import { deletePreset, listCustomPresets, savePreset } from './services/presets'
 import { examOf, setExamDate, upcomingExams } from './services/exams'
 import * as cram from './services/cram'
+import { viewerMaterial, viewerPdf } from './services/viewer'
 import { presetOf, setCustomPresetSource } from '../shared/presets'
 import * as materials from './services/materials'
 import * as drafts from './services/drafts'
@@ -229,6 +230,23 @@ function localDateTime(iso: string | null): string {
 
 /** The Claude Code marking run in progress, if any. */
 let markRun: AbortController | null = null
+
+/** Preferences kept on this computer, with their defaults. */
+function readPrefs(): LocalPrefs {
+  const prefs: LocalPrefs = { sourceLinks: true }
+  if (!ctx.db) return prefs
+  const rows = ctx.db.prepare(`SELECT key, value FROM settings WHERE key LIKE 'pref.%'`).all() as { key: string; value: string }[]
+  for (const r of rows) {
+    const k = r.key.slice(5) as keyof LocalPrefs
+    try {
+      const v: unknown = JSON.parse(r.value)
+      if (k in prefs && typeof v === typeof prefs[k]) (prefs as unknown as Record<string, unknown>)[k] = v
+    } catch {
+      /* the default */
+    }
+  }
+  return prefs
+}
 
 export function registerIpc(): void {
   // Presets you made are read from the open data whenever they're needed.
@@ -978,6 +996,25 @@ export function registerIpc(): void {
   })
 
   // ----- Settings -----
+  handle('settings:getPrefs', null, () => readPrefs())
+  handle('settings:setPrefs', z.object({ sourceLinks: z.boolean().optional() }).strict(), (req) => {
+    const { db } = requireDb()
+    for (const [k, v] of Object.entries(req)) {
+      db.prepare(`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(`pref.${k}`, JSON.stringify(v))
+    }
+    return readPrefs()
+  })
+
+  // ----- Viewer -----
+  handle('viewer:material', z.object({ id }).strict(), (req) => {
+    const { db, dataDir } = requireDb()
+    return viewerMaterial(db, dataDir, req.id)
+  })
+  handle('viewer:pdf', z.object({ id }).strict(), (req) => {
+    const { db, dataDir } = requireDb()
+    return viewerPdf(db, dataDir, req.id)
+  })
+
   handle('settings:getTheme', null, () => {
     if (!ctx.db) return 'system'
     const v = ctx.db.prepare(`SELECT value FROM settings WHERE key = 'theme'`).pluck().get() as string | undefined

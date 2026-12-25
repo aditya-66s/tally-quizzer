@@ -4611,3 +4611,163 @@
   gap: 4px;
   font-size: 14px;
 }
+
+/* Viewer: a material inside Tally */
+.main-viewer {
+  overflow: hidden;
+}
+.viewer {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-sunk);
+}
+.viewer-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule-card);
+}
+.viewer-title {
+  flex: 1;
+  min-width: 160px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  overflow: hidden;
+}
+.viewer-name {
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.viewer-pages,
+.viewer-zoom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.viewer-page-input .input {
+  width: 64px;
+  height: 30px;
+  text-align: center;
+}
+.viewer-zoom .is-on {
+  background: var(--accent-soft);
+}
+.viewer-note {
+  margin: 0;
+  padding: 6px 16px;
+  background: var(--flag-soft);
+}
+.viewer-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.pdf-page {
+  position: relative;
+  flex: none;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(20, 23, 31, 0.15);
+}
+.pdf-page canvas {
+  display: block;
+}
+.pdf-page-n {
+  position: absolute;
+  right: -28px;
+  bottom: 4px;
+}
+.pdf-page-failed {
+  position: absolute;
+  inset: 40% 24px auto;
+  text-align: center;
+}
+.textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  transform-origin: 0 0;
+  z-index: 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer span,
+.textLayer br {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+}
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent {
+  display: contents;
+}
+.textLayer ::selection {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: transparent;
+}
+.textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+.viewer-text {
+  align-items: stretch;
+}
+.text-page {
+  width: min(820px, 100%);
+  margin: 0 auto;
+  padding: 20px 28px 28px;
+  background: var(--surface);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(20, 23, 31, 0.1);
+}
+.text-page-n {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.text-page-body {
+  white-space: pre-wrap;
+  line-height: 1.6;
+  font-size: 15px;
+}
+.source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  font-weight: 600;
+  color: var(--accent-text);
+  white-space: nowrap;
+}

@@ -12,6 +12,7 @@ import { Bars, Donut, HBars } from '../components/Charts'
 import { band, fmtDateTime, fmtDue, fmtDuration, fmtMarks, fmtRelativeInline, plural, signed } from '../lib/format'
 import { go, href } from '../lib/router'
 import { CramPanel } from '../components/Cram'
+import { SourceLink, SourceLinks } from '../components/SourceLink'
 
 type Filter = 'all' | 'wrong' | 'flagged'
 
@@ -59,6 +60,7 @@ export function ResultsPage({ id }: { id: number }) {
 
   return (
     <QuizAssetsProvider assets={data.assets}>
+    <SourceLinks moduleId={a.moduleId} back={href({ name: 'result', id: a.id })}>
     <div className="page results">
       <nav className="crumbs" aria-label="Breadcrumb">
         <Swatch colour={a.moduleColour} size={10} />
@@ -260,6 +262,7 @@ export function ResultsPage({ id }: { id: number }) {
         )}
       </section>
     </div>
+    </SourceLinks>
     </QuizAssetsProvider>
   )
 }
@@ -378,7 +381,7 @@ function ReviewItem({
         <p className="review-source small" data-testid="review-source">
           {q.source ? (
             <span>
-              <span className="mini-h">Source</span> {q.source}
+              <span className="mini-h">Source</span> {q.source} <SourceLink source={q.source} />
             </span>
           ) : null}
           {q.traps.length ? (

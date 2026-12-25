@@ -1141,6 +1141,68 @@ test.describe('packaged app', () => {
     await close(r)
   })
 
+  test('the viewer: a PDF page by page, its text, and a question opening its source page', async () => {
+    const env = newEnv()
+    const r = await launch(env)
+    await r.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1280, 900))
+    await setupDefault(r.page)
+    await createModule(r.page, 'Biochem')
+    await stubOpenDialog(r.app, path.resolve(__dirname, '../fixtures/week3_slides.pdf'))
+    await r.page.getByTestId('add-materials').click()
+    await expect(r.page.getByTestId('materials')).toContainText('Week3 slides')
+
+    // Opened as it looks: three pages, drawn.
+    await r.page.getByTestId('open-material').click()
+    await expect(r.page.getByTestId('viewer-total')).toHaveText('of 3')
+    await expect(r.page.locator('.pdf-page canvas').first()).toBeVisible()
+    await expect.poll(() => r.page.locator('.pdf-page').first().locator('.textLayer span').count()).toBeGreaterThan(0)
+    await expect(r.page.locator('.pdf-page').first().locator('.textLayer')).toContainText('Week 3 slides')
+    // Ink on the first page's canvas: it really was drawn.
+    const inked = await r.page.locator('.pdf-page canvas').first().evaluate((c: HTMLCanvasElement) => {
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+      for (let i = 0; i < d.length; i += 4) if (d[i] < 128 && d[i + 3] > 0) return true
+      return false
+    })
+    expect(inked).toBe(true)
+    if (process.env.TALLY_SHOTS) await r.page.screenshot({ path: path.join(process.env.TALLY_SHOTS, 'viewer-pdf.png') })
+    await r.page.getByTestId('viewer-page').fill('3')
+    await expect.poll(() => r.page.locator('[data-page="3"]').evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(200)
+    // As text, page by page.
+    await r.page.getByRole('radio', { name: 'Text' }).click()
+    await expect(r.page.getByTestId('text-pages')).toContainText('Page 2')
+    await expect(r.page.getByTestId('text-pages')).toContainText('the substrate binds the active site')
+
+    // A quiz whose first question names the slides, and whose second names a past paper.
+    const quiz = path.join(env.root, 'enzymes.csv')
+    fs.writeFileSync(
+      quiz,
+      'question,option_a,option_b,type,correct,source\nWhat binds the active site?,The substrate,The product,single,A,"Week 3 slides, p. 2"\nWhat do enzymes do?,Speed reactions up,Slow them,single,A,2023 Q2\n'
+    )
+    await importCsv(r, quiz)
+    await r.page.getByTestId('save-import').click()
+    await takeQuiz(r.page, ['A', 'A'])
+    const items = r.page.getByTestId('review-item')
+    await expect(items.nth(0).getByTestId('open-source')).toHaveText(/Open source, p\. 2/)
+    await expect(items.nth(1).getByTestId('review-source')).toContainText('2023 Q2')
+    await expect(items.nth(1).getByTestId('open-source')).toHaveCount(0)
+    await items.nth(0).getByTestId('open-source').click()
+    await expect(r.page.getByTestId('viewer-page')).toHaveValue('2')
+    await r.page.getByTestId('viewer-back').click()
+    await expect(r.page.getByTestId('result-pct')).toBeVisible()
+    const resultHash = await r.page.evaluate(() => location.hash)
+
+    // Turned off in Settings: no link, the source as before.
+    await nav(r.page, 'Settings').click()
+    await r.page.getByText('Link questions to their source').click()
+    await expect(r.page.locator('#pref-source-links')).not.toBeChecked()
+    await r.page.evaluate((h) => (location.hash = h), resultHash)
+    await expect(r.page.getByTestId('review-source').first()).toContainText('Week 3 slides, p. 2')
+    await expect(r.page.getByTestId('open-source')).toHaveCount(0)
+    expect(r.consoleErrors).toEqual([])
+    expect(await blockedRequests(r.app)).toEqual([])
+    await close(r)
+  })
+
   test('module materials: add week by week, rename, see what is not quizzed yet, remove', async () => {
     const env = newEnv()
     let r = await launch(env)

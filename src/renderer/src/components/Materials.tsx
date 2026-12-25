@@ -276,6 +276,9 @@ export function MaterialsSection({ moduleId, archived }: { moduleId: number; arc
                       )}
                     </td>
                     <td className="td-action nowrap">
+                      <a className="icon-btn" title="Read it here" aria-label={`Open ${m.label}`} href={href({ name: 'viewer', id: m.id })} data-testid="open-material">
+                        <Icon name="file" size={16} />
+                      </a>
                       {m.hasCopy ? (
                         <button type="button" className="icon-btn" title="Show file" aria-label={`Show ${m.label} in folder`} onClick={() => void api('materials:show', { id: m.id }).catch((e: unknown) => toast(errorMessage(e), 'bad'))}>
                           <Icon name="folder" size={16} />

@@ -75,6 +75,13 @@ export function SettingsPage({ onDataChanged, section = null }: { onDataChanged:
         </div>
       </section>
 
+      <section className="settings-section" aria-labelledby="s-reading" id="settings-reading">
+        <h2 id="s-reading" className="settings-h">Materials</h2>
+        <div className="settings-body">
+          <SourceLinkSetting />
+        </div>
+      </section>
+
       <section className="settings-section" aria-labelledby="s-presets" id="settings-presets">
         <h2 id="s-presets" className="settings-h">Exam presets</h2>
         <div className="settings-body">
@@ -594,5 +601,28 @@ export function UpdatePanel({ version }: { version: string }) {
         />
       </div>
     </>
+  )
+}
+
+/** Whether results link a question to the page of its material. On this computer only. */
+function SourceLinkSetting() {
+  const { data, reload } = useLoad(() => api('settings:getPrefs'), [])
+  const toast = useToast()
+  if (!data) return null
+  return (
+    <Toggle
+      id="pref-source-links"
+      checked={data.sourceLinks}
+      onChange={async (v) => {
+        try {
+          await api('settings:setPrefs', { sourceLinks: v })
+          reload()
+        } catch (e) {
+          toast(errorMessage(e), 'bad')
+        }
+      }}
+      label="Link questions to their source"
+      description="In results, a question whose source names one of the module’s materials (for example “Week 3 slides, p. 12”) gets an Open source link to that page. Questions whose source names no material are left as they are."
+    />
   )
 }

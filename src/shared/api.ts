@@ -2,6 +2,8 @@ import type { Preset, PresetInput } from './presets'
 import type {
   ExportFormat,
   ExamCountdown,
+  LocalPrefs,
+  ViewerMaterial,
   CramRequest,
   CramStatus,
   ModuleSettings,
@@ -153,6 +155,10 @@ export interface IpcContract {
   'attempts:markPending': [{ id: number }, AttemptResult]
   'onboarding:get': [void, boolean]
   'onboarding:done': [void, void]
+  'settings:getPrefs': [void, LocalPrefs]
+  'settings:setPrefs': [Partial<LocalPrefs>, LocalPrefs]
+  'viewer:material': [{ id: number }, ViewerMaterial]
+  'viewer:pdf': [{ id: number }, Uint8Array]
   'settings:getTheme': [void, ThemePreference]
   'settings:setTheme': [{ theme: ThemePreference }, void]
 
@@ -291,6 +297,10 @@ export const CHANNELS = [
   'attempts:markPending',
   'onboarding:get',
   'onboarding:done',
+  'settings:getPrefs',
+  'settings:setPrefs',
+  'viewer:material',
+  'viewer:pdf',
   'settings:getTheme',
   'settings:setTheme',
   'data:info',
