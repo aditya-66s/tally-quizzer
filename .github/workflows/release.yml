@@ -54,7 +54,7 @@ jobs:
             arch: x64
             builder: --win --x64
           - name: macOS Apple Silicon
-            runner: macos-15
+            runner: macos-14
             os: mac
             arch: arm64
             builder: --mac --arm64
