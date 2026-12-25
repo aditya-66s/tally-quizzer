@@ -315,9 +315,13 @@ function step(z: number | 'fit', dir: 1 | -1): number {
  * scroller with data-page.
  */
 function usePageScroll(scroller: React.RefObject<HTMLDivElement | null>, jump: { page: number; n: number }, onPage: (p: number) => void, ready: boolean): void {
+  // The page just jumped to stays the current page while it is on screen, even when it
+  // can't reach the top (the last page) or pages above it change height as they draw.
+  const held = useRef<number | null>(null)
   useEffect(() => {
     if (!ready) return
     const el = scroller.current?.querySelector(`[data-page="${jump.page}"]`)
+    held.current = el ? jump.page : null
     el?.scrollIntoView({ block: 'start' })
     onPage(jump.page)
   }, [jump, ready, scroller, onPage])
@@ -325,16 +329,35 @@ function usePageScroll(scroller: React.RefObject<HTMLDivElement | null>, jump: {
     const box = scroller.current
     if (!box || !ready) return
     const on = (): void => {
-      const top = box.getBoundingClientRect().top + 80
+      const frame = box.getBoundingClientRect()
+      if (held.current !== null) {
+        const el = box.querySelector<HTMLElement>(`[data-page="${held.current}"]`)
+        const r = el?.getBoundingClientRect()
+        if (r && r.bottom > frame.top + 80 && r.top < frame.bottom - 80) return onPage(held.current)
+        held.current = null
+      }
+      const pages = box.querySelectorAll<HTMLElement>('[data-page]')
+      if (pages.length && box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 2) {
+        return onPage(Number(pages[pages.length - 1].dataset.page))
+      }
+      const top = frame.top + 80
       let best = 1
-      for (const el of box.querySelectorAll<HTMLElement>('[data-page]')) {
+      for (const el of pages) {
         if (el.getBoundingClientRect().top <= top) best = Number(el.dataset.page)
         else break
       }
       onPage(best)
     }
+    // Scrolling by hand ends the hold.
+    const release = (): void => {
+      held.current = null
+    }
     box.addEventListener('scroll', on, { passive: true })
-    return () => box.removeEventListener('scroll', on)
+    for (const ev of ['wheel', 'touchstart', 'pointerdown'] as const) box.addEventListener(ev, release, { passive: true })
+    return () => {
+      box.removeEventListener('scroll', on)
+      for (const ev of ['wheel', 'touchstart', 'pointerdown'] as const) box.removeEventListener(ev, release)
+    }
   }, [scroller, onPage, ready])
 }
 

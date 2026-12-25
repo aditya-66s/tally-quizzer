@@ -1314,6 +1314,9 @@ test.describe('packaged app', () => {
     // Quiz me on this page: the quiz is made from that page alone.
     await r.page.getByTestId('viewer-page').fill('3')
     await expect(r.page.getByTestId('quiz-page')).toContainText('Quiz me on this page')
+    // The last page can't scroll to the top; it stays the current page all the same.
+    await r.page.waitForTimeout(500)
+    await expect(r.page.getByTestId('viewer-page')).toHaveValue('3')
     await r.page.getByTestId('quiz-page').click()
     await expect.poll(() => r.page.evaluate(() => location.hash)).toMatch(/^#\/upload\?module=\d+&materials=\d+&page=3$/)
     await r.page.getByTestId('method-claude').click()
