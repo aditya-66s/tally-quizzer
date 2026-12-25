@@ -103,7 +103,7 @@ const COLUMNS: { name: string; required: boolean; rule: string }[] = [
   { name: 'marks', required: false, rule: 'A positive number such as 1, 2 or 0.5. Empty means 1, or with option_marks the most the question can score.' },
   { name: 'explanation', required: false, rule: 'Shown after the question is marked. Say why the answer is right.' },
   { name: 'topic', required: false, rule: 'A short subtopic name, used for the per-topic breakdown and for picking practice sets.' },
-  { name: 'source', required: false, rule: 'Where the question comes from, such as 2023 paper Q4. Shown in review; sets can be drawn from chosen sources.' },
+  { name: 'source', required: false, rule: 'Where the question comes from, such as 2023 paper Q4. Shown in review; sets can be drawn from chosen sources. A material’s name and page, such as Week 3 slides, p. 12, links to that page.' },
   { name: 'traps', required: false, rule: 'The mistakes the question is built to catch, separated by semicolons: off-by-one;sign error. Wrong answers list them under Traps fallen for.' },
   { name: 'image', required: false, rule: 'An image above the question: a web address, or a path relative to the CSV such as images/fig1.png (import a .zip of the CSV and its images).' },
   {

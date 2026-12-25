@@ -101,7 +101,7 @@ These columns are optional: `id`, `marks`, `explanation`, `topic`, `source`, `tr
 | `marks` | A positive number. Empty means 1, or, with `option_marks`, the most the question can score. |
 | `explanation` | Shown when the answer is revealed. |
 | `topic` | A short subtopic name, used for per-topic statistics and for picking practice sets. |
-| `source` | Where the question comes from, such as `2023 paper Q4` or `Lecture 5`. Shown in review; practice sets can be drawn from chosen sources. |
+| `source` | Where the question comes from, such as `2023 paper Q4` or `Lecture 5, slide 8`. Shown in review; practice sets can be drawn from chosen sources. When it names one of the module's study materials and a page, such as `Week 3 slides, p. 12`, results link to that page. |
 | `traps` | The mistakes the question is built to catch, separated by semicolons, e.g. `off-by-one;sign error`. When you get the question wrong or partly wrong, its traps are listed under **Traps fallen for** in your results, with a running total for the module. |
 | `image` | An image shown above the question: a web address (`https://…`) or a path relative to the CSV, such as `images/figure1.png`. |
 | `option_marks` | Marks per option, one number per filled-in option, in option order, separated by semicolons, e.g. `5;5;-5;-5`. The question scores the sum of the marks of the options ticked, never below 0 and never above `marks`. With option marks the question is scored by them ([custom](#scoring-modes)) unless its `scoring` column says otherwise. |

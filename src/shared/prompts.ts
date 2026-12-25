@@ -82,10 +82,10 @@ ${WRITTEN_EXAMPLE}`
 // Every question type, images and the exam presets. The AI returns a .zip (or the CSV and each
 // SVG in its own code block), which Tally imports with its images.
 export const FULL_EXAMPLE = `id,question,option_a,option_b,option_c,option_d,option_e,type,correct,marks,option_marks,explanation,topic,source,traps,image,group,group_stem,items
-graphs-01,"How many edges does the graph shown have?",3,4,5,6,,single,B,1,,"Count each line once: there are 4.",Graphs,Lecture 4,counting vertices instead of edges,images/graph.svg,,,
-logic-01,"Which of these are tautologies?",$P \\lor \\neg P$,$P \\land \\neg P$,$P \\to P$,$P \\to Q$,,multi,A;C,2,,"A and C are true under every assignment; B is a contradiction and D is false when $P$ is true and $Q$ false.",Propositional logic,Lecture 2,contradiction vs tautology,,,,
+graphs-01,"How many edges does the graph shown have?",3,4,5,6,,single,B,1,,"Count each line once: there are 4.",Graphs,"Lecture 4, slide 12",counting vertices instead of edges,images/graph.svg,,,
+logic-01,"Which of these are tautologies?",$P \\lor \\neg P$,$P \\land \\neg P$,$P \\to P$,$P \\to Q$,,multi,A;C,2,,"A and C are true under every assignment; B is a contradiction and D is false when $P$ is true and $Q$ false.",Propositional logic,"Lecture 2, p. 3",contradiction vs tautology,,,,
 phys-01,"A pulse travels 22 m in 73.5 ns. How long does it take to travel 44 m? Give your answer in ns.",,,,,,short,147 ns tol=0.5,1,,"Twice the distance at the same speed takes twice the time: $2 \\times 73.5 = 147$ ns.",Waves,Problem sheet 3,forgetting to double,,,,
-bio-01,"Match each organelle to its job.",Energy,Proteins,DNA storage,,,match,1:A;2:B;3:C,3,,"Mitochondria make ATP, ribosomes build proteins and the nucleus stores DNA.",Cells,Lecture 1,,,,,Mitochondrion;Ribosome;Nucleus
+bio-01,"Match each organelle to its job.",Energy,Proteins,DNA storage,,,match,1:A;2:B;3:C,3,,"Mitochondria make ATP, ribosomes build proteins and the nucleus stores DNA.",Cells,"Lecture 1, slide 5",,,,,Mitochondrion;Ribosome;Nucleus
 code-01,What does \`f(3)\` return?,6,9,12,27,,single,B,1,,"\`f\` squares its argument: $3^2 = 9$.",Functions,Past paper 2023 Q5,adding instead of multiplying,,f,"\`\`\`python
 def f(x):
     return x * x
@@ -117,7 +117,7 @@ export const FULL_COLUMNS = `- id: a short unique name for the question that nev
 - option_marks: leave empty unless the exam is FC1.
 - explanation: why the right answer is right, and what the tempting wrong answer gets wrong.
 - topic: a short subtopic name, used consistently.
-- source: where the question comes from, such as Lecture 4 or Past paper 2023 Q5.
+- source: where the question comes from: the file's name, as I gave it, without the extension, then the page or slide, such as Week 3 slides, p. 12 or Lecture 4, slide 8. Tally then links the question to that page of the file. For anything else, say where it is from, such as Past paper 2023 Q5.
 - traps: the mistakes the question is designed to catch, separated by semicolons, such as sign error;off-by-one. Leave empty if none.
 - image: one picture shown above the question: images/name.svg (or .png, .jpg), or a web address I gave you. Leave empty for none.
 - group and group_stem: for questions that share a passage, table, code or picture, give them the same group name and put the shared part in group_stem on the first of them only. Their rows must be next to each other.

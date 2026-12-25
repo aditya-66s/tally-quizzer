@@ -2,6 +2,10 @@
 
 Each version's section becomes its release notes, which Tally shows under **What's new** when it offers the update.
 
+## 1.9.1
+
+**Quizzes from Claude link to their pages.** When Claude makes a quiz, through Tally's connector or from the prompt you copy, it now writes each question's source as the material's name and page, such as “Week 3 slides, p. 12”. In results, **Open source** then takes you to that page. Quizzes you already have are unchanged.
+
 ## 1.9.0
 
 **Your own exam presets.** In Settings → Exam presets, make a preset with its own scoring, time limit, number of questions, marks and options, or copy FC1, CS1 or ELA to start from one. Your presets sync and work for every module, including ones you make later.

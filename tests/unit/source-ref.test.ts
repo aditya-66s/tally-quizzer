@@ -54,3 +54,19 @@ describe('question sources', () => {
     )
   })
 })
+
+describe('what Claude is asked to write in source', () => {
+  it('the examples it is given are sources Tally links', async () => {
+    const { FULL_EXAMPLE, FULL_COLUMNS } = await import('../../src/shared/prompts')
+    const { QUIZ_CSV_GUIDE, QUIZ_FORMAT_GUIDE } = await import('../../src/main/mcp/guides')
+    const lectures = [
+      { id: 1, label: 'Lecture 4', filename: 'lecture4.pdf' },
+      { id: 2, label: 'Lecture 2', filename: 'L2 logic.pdf' }
+    ]
+    expect(matchMaterial(parseSource('Lecture 4, slide 12'), lectures)?.id).toBe(1)
+    expect(parseSource('Lecture 4, slide 12')?.page).toBe(12)
+    expect(FULL_EXAMPLE).toContain('"Lecture 4, slide 12"')
+    expect(FULL_COLUMNS).toMatch(/Week 3 slides, p\. 12/)
+    for (const g of [QUIZ_CSV_GUIDE, QUIZ_FORMAT_GUIDE]) expect(g).toMatch(/\[Page N\] or \[Slide N\]/)
+  })
+})

@@ -26,7 +26,7 @@ Written rules
 For every question
 - topic: a short subtopic name, used consistently across the quiz.
 - explanation: why the answer is right and the common misconception.
-- source: where it comes from in the material, e.g. "Lecture 13, slide 8".
+- source: the material's label exactly as list_materials gives it, then the page or slide from the [Page N] or [Slide N] marks in its text, e.g. "Week 3 slides, p. 12" or "Lecture 4, slide 8". Tally then links the question to that page. Don't use read_material's page number, which counts chunks of text, not pages. For a question not from a material, write where it is from, e.g. "Past paper 2023 Q5".
 - ${LATEX_RULE}
 
 When writing from the student's materials, the materials are the source of truth: don't add facts, numbers or definitions from outside them, and use their definitions where they differ from other sources.`
@@ -55,7 +55,7 @@ ${EXAM_RULES}
 For every question
 - ${CSV_QUOTING_RULE}
 - ${LATEX_RULE}
-- When writing from the student's materials, they are the source of truth: don't add facts, numbers or definitions from outside them. Fill source with where each question comes from.
+- When writing from the student's materials, they are the source of truth: don't add facts, numbers or definitions from outside them. Fill source with the material's label exactly as list_materials gives it, then the page or slide from the [Page N] or [Slide N] marks in its text, e.g. "Week 3 slides, p. 12", so Tally can link the question to that page. Don't use read_material's page number, which counts chunks of text, not pages.
 - Make wrong options plausible, and vary the position of the right answer.
 
 Example csv:
