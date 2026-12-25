@@ -25,8 +25,12 @@ Everything stays on your computer in a single file you choose. There is no accou
 - Every answer, mark and second recorded for every attempt. Close the app mid-quiz and pick up where you left off.
 - Results with per-topic breakdowns, time spent on every question and topic, a full review, retries and practice runs on the questions you got wrong.
 - Time and accuracy by question, topic and attempt for each quiz, so you can see where your time goes.
-- Exam presets (FC1, CS1, ELA) that set a quiz up like the real exam and check the file at import; a settings file beside the CSV can choose one.
-- Practice sets drawn from all of a module's quizzes, by topic, source or trap and weighted to weak topics; "Redo my mistakes"; spaced-repetition review; each question's history followed by its id.
+- Exam presets (FC1, CS1, ELA, and your own, made in Settings for any module) that set a quiz up like the real exam and check the file at import; a settings file beside the CSV can choose one.
+- Practice sets drawn from all of a module's quizzes, by topic, source or trap and weighted to weak topics; "Weakest first"; "Redo my mistakes"; spaced-repetition review; each question's history followed by its id.
+- A topic map, an exam countdown with the questions still to secure, and cram mode: timed rounds, weakest first, until what you miss is right.
+- Study materials read inside Tally (PDFs as they look, any file as text), with highlights, notes, "Explain this" from Claude, "Quiz me on this page", and links from a question to the page it came from.
+- "Explain with Claude" under a wrong answer, and study packs: a report and slides on your mistakes, saved as PDFs, with practice questions.
+- Quick search (Ctrl+K, ⌘K on a Mac) across modules, quizzes, questions, materials and notes.
 - Pace against the exam's target per question, traps fallen for, and every answer exportable as CSV or JSON.
 - Study numbers, overall and per module: time today, this week and in all, streaks, questions answered; right first time, fixed after a mistake, still right a week later, gain from retaking, marks an hour; how many questions are secure, learning, shaky or not tried; and a table comparing your modules.
 - A dashboard with score trends (per attempt, weekly or as a spread), a twelve-week activity calendar, time by module, and time against accuracy by topic; module pages; and a filterable, exportable history.

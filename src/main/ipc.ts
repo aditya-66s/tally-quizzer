@@ -62,9 +62,13 @@ import { applyTitleBarTheme, isTrustedUrl } from './window'
 import { checkForUpdates, installUpdate, isOfferedDownload, startInAppUpdate, updateProgress } from './updates'
 import * as ai from './ai/service'
 import { aiSettings, forgetKey, loadKey, saveKey, setAiMarking, setModel } from './ai/keystore'
-import { chatOnce, verifyKey } from './ai/openrouter'
-import { requireAi } from './ai/service'
+import { verifyKey } from './ai/openrouter'
+import { askStatus, cancelAsk } from './claudeAsk'
 import * as notes from './services/notes'
+import { quickSearch } from './services/search'
+import * as mistakes from './services/mistakes'
+import * as packs from './services/packs'
+import { askClaude, jsonIn } from './claudeAsk'
 import { MAX_SOURCE_BYTES, SOURCE_EXTENSIONS } from './ai/extract'
 import type { DB } from './db/connection'
 import { sync } from './sync/service'
@@ -232,7 +236,6 @@ function localDateTime(iso: string | null): string {
 
 /** The Claude Code marking run in progress, if any. */
 let markRun: AbortController | null = null
-let explainRun: AbortController | null = null
 
 /** Preferences kept on this computer, with their defaults. */
 function readPrefs(): LocalPrefs {
@@ -1047,47 +1050,59 @@ export function registerIpc(): void {
       noteId: id.nullable()
     })
     .strict()
-  handle('notes:explainStatus', null, () => ({ claudeCode: findClaudeCli() !== null, aiKey: aiSettings().configured }))
+  handle('notes:explainStatus', null, () => askStatus())
   handle('notes:explainPrompt', explainReq, (req) => notes.explainPrompt(requireDb().db, req))
-  // Claude Code when it is installed, else the AI key; the answer is kept on the highlight.
+  // The answer is kept on the highlight.
   handle('notes:explain', explainReq, async (req) => {
     const prompt = notes.explainPrompt(requireDb().db, req)
-    if (explainRun) throw new UserError('Claude is already answering. Wait for it, or stop it first.')
-    const cli = findClaudeCli()
-    if (!cli && !aiSettings().configured) {
-      throw new UserError('Explain this needs Claude Code on this computer or an AI key (Settings → AI). You can copy the question for Claude instead.', 'NO_CLAUDE')
-    }
-    explainRun = new AbortController()
-    try {
-      let answer: string
-      let by: string
-      if (cli) {
-        answer = await runClaudeCode({ cli, spec: currentLaunchSpec(), prompt, tools: [], signal: explainRun.signal, timeoutMs: 4 * 60_000 })
-        by = 'Claude Code'
-      } else {
-        const ai = requireAi()
-        const signal = explainRun.signal
-        answer = await Promise.race([
-          chatOnce(ai.key, ai.model, [{ role: 'user', content: prompt }], { temperature: 0.3, maxTokens: 2500, timeoutMs: 120_000 }),
-          new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(new ClaudeCodeError('Stopped.', 'CANCELLED'))))
-        ])
-        by = ai.model
-      }
-      return notes.saveExplanation(requireDb().db, req, answer, by)
-    } catch (e) {
-      if (e instanceof ClaudeCodeError) {
-        if (e.code === 'CANCELLED') throw new UserError('Stopped. Nothing was saved.', 'CANCELLED')
-        if (e.code === 'TIMEOUT') throw new UserError('Claude took too long, so Tally stopped it. Try again.', 'TIMEOUT')
-        throw new UserError(e.message, e.code)
-      }
-      if (e instanceof UserError) throw e
-      throw new UserError(`Claude couldn't answer: ${e instanceof Error ? e.message : String(e)}`, 'AI')
-    } finally {
-      explainRun = null
-    }
+    const { text, by } = await askClaude('explain', prompt, { timeoutMs: 4 * 60_000, maxTokens: 2500 })
+    return notes.saveExplanation(requireDb().db, req, text, by)
   })
-  handle('notes:cancelExplain', null, () => {
-    explainRun?.abort()
+  handle('notes:cancelExplain', null, () => cancelAsk('explain'))
+  handle('search:query', z.object({ text: z.string().max(200) }).strict(), (req) => quickSearch(requireDb().db, req.text))
+
+  // Explain with Claude: a wrong answer in a result.
+  const answerRef = z.object({ attemptId: id, questionId: id }).strict()
+  handle('mistakes:prompt', answerRef, (req) => mistakes.mistakePrompt(requireDb().db, req.attemptId, req.questionId))
+  handle('mistakes:explain', answerRef, async (req) => {
+    const prompt = mistakes.mistakePrompt(requireDb().db, req.attemptId, req.questionId)
+    const { text, by } = await askClaude('mistake', prompt, { json: true, timeoutMs: 4 * 60_000, maxTokens: 3000 })
+    return mistakes.saveMistakeNote(requireDb().db, req.attemptId, req.questionId, jsonIn(text), by)
+  })
+  handle('mistakes:cancel', null, () => cancelAsk('mistake'))
+
+  // Study packs.
+  const scope = z.object({ moduleId: id, quizIds: z.array(id).max(200), practice: z.boolean() }).strict()
+  handle('packs:list', z.object({ moduleId: id }).strict(), (req) => packs.listPacks(requireDb().db, req.moduleId))
+  handle('packs:get', z.object({ id }).strict(), (req) => packs.getPack(requireDb().db, req.id))
+  handle('packs:delete', z.object({ id }).strict(), (req) => packs.deletePack(requireDb().db, req.id))
+  handle('packs:prompt', scope, (req) => packs.packPrompt(requireDb().db, req).prompt)
+  handle('packs:make', scope, async (req) => {
+    const { prompt } = packs.packPrompt(requireDb().db, req)
+    const { text, by } = await askClaude('pack', prompt, { json: true, timeoutMs: 10 * 60_000, maxTokens: 12_000 })
+    return packs.savePack(requireDb().db, req, jsonIn(text), by)
+  })
+  // A reply pasted from Claude elsewhere.
+  handle('packs:fromReply', scope.extend({ reply: z.string().min(2).max(400_000) }).strict(), (req) => {
+    const { reply, ...s } = req
+    return packs.savePack(requireDb().db, s, jsonIn(reply), 'Claude (pasted)')
+  })
+  handle('packs:cancel', null, () => cancelAsk('pack'))
+  // The pack page, printed: the page is already laid out for the kind asked for.
+  handle('packs:pdf', z.object({ id, kind: z.enum(['report', 'slides']) }).strict(), async (req, e) => {
+    const pack = packs.getPack(requireDb().db, req.id)
+    const name = `${pack.title.replace(/[\\/:*?"<>|]+/g, ' ').trim()} ${req.kind === 'slides' ? 'slides' : 'report'}.pdf`
+    const file = await saveDialog(e, { title: 'Save the study pack', defaultPath: path.join(defaultLocation(), name), filters: [{ name: 'PDF', extensions: ['pdf'] }] })
+    if (!file) return null
+    const data = await e.sender.printToPDF({
+      printBackground: true,
+      // Slides: 16:9 pages, wider than tall, edge to edge.
+      pageSize: req.kind === 'slides' ? { width: 13.333, height: 7.5 } : 'A4',
+      // No printed margins (Chromium paints them grey); the report pads itself on every page.
+      margins: { top: 0, bottom: 0, left: 0, right: 0 }
+    })
+    fs.writeFileSync(file, data)
+    return file
   })
 
   handle('settings:getTheme', null, () => {

@@ -1198,6 +1198,29 @@ test.describe('packaged app', () => {
     await r.page.evaluate((h) => (location.hash = h), resultHash)
     await expect(r.page.getByTestId('review-source').first()).toContainText('Week 3 slides, p. 2')
     await expect(r.page.getByTestId('open-source')).toHaveCount(0)
+
+    // Quick search: words inside the PDF open it at their page; a quiz by its title.
+    const keys = process.platform === 'darwin' ? 'Meta+K' : 'Control+K'
+    await r.page.keyboard.press(keys)
+    const search = r.page.getByTestId('quick-search')
+    await expect(search).toBeVisible()
+    await r.page.getByTestId('qs-input').fill('substrate binds')
+    const material = search.locator('[data-testid="qs-item"][data-kind="material"]')
+    await expect(material).toContainText(/p\. 2 · Active sites Page two: the substrate binds/)
+    if (process.env.TALLY_SHOTS) await r.page.screenshot({ path: path.join(process.env.TALLY_SHOTS, 'quick-search.png') })
+    await material.click()
+    await expect(search).toHaveCount(0)
+    await expect(r.page.getByTestId('viewer-page')).toHaveValue('2')
+    await r.page.getByTestId('open-search').click()
+    await r.page.getByTestId('qs-input').fill('enzymes')
+    await expect(search.locator('[data-testid="qs-item"][data-kind="quiz"]')).toBeVisible()
+    await r.page.keyboard.press('Enter')
+    await expect(r.page.getByTestId('start-quiz')).toBeVisible()
+    await r.page.keyboard.press(keys)
+    await r.page.getByTestId('qs-input').fill('zzzz nothing')
+    await expect(r.page.getByTestId('qs-empty')).toBeVisible()
+    await r.page.keyboard.press('Escape')
+    await expect(search).toHaveCount(0)
     expect(r.consoleErrors).toEqual([])
     expect(await blockedRequests(r.app)).toEqual([])
     await close(r)
@@ -1295,6 +1318,70 @@ test.describe('packaged app', () => {
     await expect.poll(() => r.page.evaluate(() => location.hash)).toMatch(/^#\/upload\?module=\d+&materials=\d+&page=3$/)
     await r.page.getByTestId('method-claude').click()
     await expect(r.page.getByTestId('make-with-claude')).toBeVisible()
+    expect(r.consoleErrors).toEqual([])
+    expect(await blockedRequests(r.app)).toEqual([])
+    await close(r)
+  })
+
+  test('mistakes: Explain with Claude, and a study pack with its report, slides and practice quiz', async () => {
+    const env = newEnv()
+    const fake = path.resolve(__dirname, '..', 'fake-claude-code.mjs')
+    let cli = fake
+    if (process.platform === 'win32') {
+      cli = path.join(env.root, 'claude.cmd')
+      fs.writeFileSync(cli, `@node "${fake}" %*\r\n`)
+    }
+    const r = await launch(env, { TALLY_CLAUDE_CLI: cli })
+    await setupDefault(r.page)
+    await createModule(r.page, 'Biochem')
+    const quiz = path.join(env.root, 'enzymes.csv')
+    fs.writeFileSync(
+      quiz,
+      'question,option_a,option_b,type,correct,topic\nWhat binds the active site?,The substrate,The product,single,A,Enzymes\nWhat is Km?,Half Vmax concentration,Top speed,single,A,Kinetics\n'
+    )
+    await importCsv(r, quiz)
+    await r.page.getByTestId('save-import').click()
+    await takeQuiz(r.page, ['A', 'B'])
+
+    // The wrong answer can be explained; the right one can't.
+    const items = r.page.getByTestId('review-item')
+    await expect(items.nth(0).getByTestId('explain-mistake')).toHaveCount(0)
+    await items.nth(1).getByTestId('explain-mistake').click()
+    const why = items.nth(1).getByTestId('mistake-explanation')
+    await expect(why).toContainText('You chose B) Top speed.')
+    await expect(why).toContainText('The answer is A) Half Vmax concentration.')
+    await expect(why).toContainText('Explained by Claude Code')
+    await items.nth(1).getByTestId('copy-mistake').click()
+    expect(await r.app.evaluate(({ clipboard }) => clipboard.readText())).toContain('<their_answer>\nB) Top speed\n</their_answer>')
+
+    // A study pack from this quiz, with practice questions.
+    await r.page.getByTestId('result-pack').click()
+    await r.page.getByTestId('pack-make').click()
+    await expect(r.page.getByTestId('pack')).toBeVisible({ timeout: 30_000 })
+    await expect(r.page.getByTestId('pack-numbers')).toHaveText('1 of 2 questions wrong or partly wrong at their latest answer')
+    await expect(r.page.getByTestId('pack-report')).toContainText('You got 1 questions wrong. Start with Kinetics.')
+    await expect(r.page.getByTestId('pack-slide')).toHaveCount(1)
+    await expect(r.page.getByTestId('pack-slide')).toContainText('Idea 1: Kinetics')
+    if (process.env.TALLY_SHOTS) await r.page.screenshot({ path: path.join(process.env.TALLY_SHOTS, 'study-pack.png'), fullPage: true })
+
+    // Both halves as PDFs.
+    for (const kind of ['report', 'slides'] as const) {
+      const out = path.join(env.root, `pack-${kind}.pdf`)
+      await stubSaveDialog(r.app, out)
+      await r.page.getByTestId(`pack-pdf-${kind}`).click()
+      await expect.poll(() => fs.existsSync(out) && fs.statSync(out).size > 1000).toBe(true)
+      const head = fs.readFileSync(out).subarray(0, 5).toString()
+      expect(head).toBe('%PDF-')
+      if (process.env.TALLY_SHOTS) fs.copyFileSync(out, path.join(process.env.TALLY_SHOTS, `pack-${kind}.pdf`))
+    }
+    // Slides are 16:9 pages: 960 × 540 points.
+    const slides = fs.readFileSync(path.join(env.root, 'pack-slides.pdf'), 'latin1')
+    expect(slides).toMatch(/MediaBox\s*\[\s*0 0 959\.\d+ 54\d(\.\d+)?\s*\]|MediaBox\s*\[\s*0 0 960 540\s*\]/)
+
+    // The module lists it, and the practice questions wait as a draft quiz.
+    await r.page.getByRole('link', { name: 'Biochem' }).first().click()
+    await expect(r.page.getByTestId('pack-row')).toHaveCount(1)
+    await expect(r.page.getByText(/Practice: Biochem: Enzymes/).first()).toBeVisible()
     expect(r.consoleErrors).toEqual([])
     expect(await blockedRequests(r.app)).toEqual([])
     await close(r)

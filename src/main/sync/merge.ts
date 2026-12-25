@@ -22,6 +22,7 @@ export interface MergeReport {
   drafts: number
   presets: number
   notes: number
+  packs: number
   deleted: number
 }
 
@@ -83,6 +84,7 @@ export function mergeInto(local: DB, other: DB): MergeReport {
     drafts: 0,
     presets: 0,
     notes: 0,
+    packs: 0,
     deleted: 0
   }
 
@@ -319,6 +321,34 @@ export function mergeInto(local: DB, other: DB): MergeReport {
     for (const p of parents) {
       const parent = attemptMap.get(p.otherParent)
       if (parent !== undefined) local.prepare('UPDATE attempts SET parent_attempt_id = ? WHERE id = ?').run(parent, p.localId)
+    }
+
+    // 7b. Claude's explanations of wrong answers: one per answer, the later one kept.
+    for (const n of all(other, 'SELECT * FROM mistake_notes')) {
+      const attemptId = attemptMap.get(Number(n.attempt_id))
+      const questionId = questionMap.get(Number(n.question_id))
+      if (!alive(n) || attemptId === undefined || questionId === undefined) continue
+      const mine = local.prepare('SELECT id, updated_at FROM mistake_notes WHERE uid = ? OR (attempt_id = ? AND question_id = ?)').get(n.uid, attemptId, questionId) as
+        | Row
+        | undefined
+      if (mine) {
+        if (String(n.updated_at) > String(mine.updated_at)) update(local, 'mistake_notes', Number(mine.id), n, { attempt_id: attemptId, question_id: questionId })
+        continue
+      }
+      insert(local, 'mistake_notes', n, { attempt_id: attemptId, question_id: questionId })
+    }
+
+    // 7c. Study packs: by uid.
+    for (const p of all(other, 'SELECT * FROM study_packs')) {
+      const moduleId = moduleMap.get(Number(p.module_id))
+      if (!alive(p) || moduleId === undefined) continue
+      const mine = local.prepare('SELECT id, updated_at FROM study_packs WHERE uid = ?').get(p.uid) as Row | undefined
+      if (mine) {
+        if (String(p.updated_at) > String(mine.updated_at)) update(local, 'study_packs', Number(mine.id), p, { module_id: moduleId })
+        continue
+      }
+      insert(local, 'study_packs', p, { module_id: moduleId })
+      report.packs++
     }
 
     // 8. Number the official attempts of each changed quiz in the order they were finished.

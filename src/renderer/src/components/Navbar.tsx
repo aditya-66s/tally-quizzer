@@ -5,6 +5,7 @@ import { href, type Route } from '../lib/router'
 import { Icon, TallyMark, type IconName } from './Icon'
 import { Swatch } from './ui'
 import { SyncSidebar } from './Sync'
+import { openQuickSearch, searchKeys } from './QuickSearch'
 
 const ITEMS: { label: string; icon: IconName; route: Route; match: Route['name'][] }[] = [
   { label: 'Dashboard', icon: 'grid', route: { name: 'dashboard' }, match: ['dashboard', 'result'] },
@@ -42,6 +43,11 @@ export function Navbar({ route }: { route: Route }) {
           <span>Tally</span>
         </a>
       </div>
+      <button type="button" className="sidebar-search" onClick={openQuickSearch} data-testid="open-search">
+        <Icon name="search" size={16} />
+        <span>Search</span>
+        <kbd className="sidebar-kbd">{searchKeys()}</kbd>
+      </button>
       <nav className="sidebar-nav" aria-label="Main">
         <ul className="sidebar-items">
           {ITEMS.map((item) => {

@@ -26,6 +26,24 @@ if (!args.includes('--allowedTools')) {
     process.stdin.on('data', (d) => (text += d))
     process.stdin.on('end', () => resolve(text))
   })
+  // Explain with Claude: a wrong answer.
+  if (asked.includes('<their_answer>')) {
+    const given = /<their_answer>\n([\s\S]*?)\n<\/their_answer>/.exec(asked)[1]
+    const right = /<right_answer>\n([\s\S]*?)\n<\/right_answer>/.exec(asked)[1]
+    result(false, JSON.stringify({ why: `You chose ${given}.`, correct: `The answer is ${right}.`, tip: 'Read every option.' }))
+  }
+  // A study pack: one concept per mistake, and practice questions when asked.
+  if (asked.includes('<mistake ')) {
+    const topics = [...asked.matchAll(/<mistake n="\d+" quiz="[^"]*" topic="([^"]*)"/g)].map((m) => m[1] || 'General')
+    const pack = {
+      summary: `You got ${topics.length} questions wrong. Start with ${topics[0]}.`,
+      patterns: [{ title: 'Rushing', detail: 'You picked the first likely option.' }],
+      plan: ['Reread the slides', 'Redo the quiz'],
+      concepts: topics.map((t, i) => ({ title: `Idea ${i + 1}: ${t}`, topic: t, idea: 'The **right** idea, with $x^2$.', misunderstanding: 'You mixed them up.', example: null, remember: 'Check units.', source: null }))
+    }
+    if (asked.includes('"practice"')) pack.practice = [{ question: 'Practice: what is 2+2?', options: ['4', '5', '6', '7'], correct: [0], explanation: 'Add them.', topic: topics[0] }]
+    result(false, '```json\n' + JSON.stringify(pack) + '\n```')
+  }
   const passage = /<passage>\n([\s\S]*?)\n<\/passage>/.exec(asked)?.[1] ?? ''
   const question = /\nQuestion: (.*)$/.exec(asked)?.[1] ?? ''
   if (!passage || /<page>/.test(asked) === false) result(true, 'no passage in the prompt', 1)

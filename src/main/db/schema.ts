@@ -23,7 +23,7 @@ const SYNCED_TABLES_V6 = [
 ] as const
 
 /** Every table whose contents sync. Settings stay on each computer. */
-export const SYNCED_TABLES = [...SYNCED_TABLES_V6, 'quiz_assets', 'presets', 'material_notes'] as const
+export const SYNCED_TABLES = [...SYNCED_TABLES_V6, 'quiz_assets', 'presets', 'material_notes', 'mistake_notes', 'study_packs'] as const
 
 /** SQL for the triggers that tell sync a table has changed. */
 function clockTriggers(table: string): string {
@@ -448,6 +448,39 @@ export const MIGRATIONS: ((db: Database.Database) => void)[] = [
       );
       CREATE INDEX material_notes_material ON material_notes(material_id, page);
       ${syncedTable('material_notes')}
+    `)
+  },
+  // 13: Claude's explanations of wrong answers, and study packs made from your mistakes.
+  (db) => {
+    db.exec(`
+      CREATE TABLE mistake_notes (
+        id INTEGER PRIMARY KEY,
+        uid TEXT,
+        attempt_id INTEGER NOT NULL REFERENCES attempts(id) ON DELETE CASCADE,
+        question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+        why TEXT NOT NULL,
+        correct TEXT NOT NULL,
+        tip TEXT,
+        answered_by TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE UNIQUE INDEX mistake_notes_answer ON mistake_notes(attempt_id, question_id);
+      ${syncedTable('mistake_notes')}
+      CREATE TABLE study_packs (
+        id INTEGER PRIMARY KEY,
+        uid TEXT,
+        module_id INTEGER NOT NULL REFERENCES modules(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        scope_json TEXT NOT NULL,
+        stats_json TEXT NOT NULL,
+        content_json TEXT NOT NULL,
+        made_by TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX study_packs_module ON study_packs(module_id);
+      ${syncedTable('study_packs')}
     `)
   }
 ]

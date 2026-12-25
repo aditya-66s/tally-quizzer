@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { api, errorMessage } from '../api'
+import { api, errorMessage, platform } from '../api'
 import { Icon } from '../components/Icon'
 import { QuestionPreview } from '../components/QuestionView'
 import { ChatGuides } from '../components/AiSetup'
@@ -15,6 +15,7 @@ const SECTIONS = [
   { id: 'errors', label: 'Import errors' },
   { id: 'presets', label: 'Exam presets' },
   { id: 'study', label: 'Sets, review and export' },
+  { id: 'reading', label: 'Materials, notes and Claude' },
   { id: 'ai', label: 'Create quizzes with AI' },
   { id: 'data', label: 'Data and devices' }
 ]
@@ -406,6 +407,11 @@ export function HelpPage({ section }: { section: string | null }) {
               <span className="mono">{'{ "preset": "CS1", "time_limit": 120, "show_pace": true }'}</span>. Keys: preset, scoring, time_limit, time_warning,
               shuffle_options, warn_unanswered, show_pace.
             </p>
+            <p>
+              <strong>Make your own</strong> in <a href={href({ name: 'settings', section: 'presets' })}>Settings → Exam presets</a>: a name, scoring,
+              time limit, number of questions, marks, answers per question and options. Copy a built-in one to start from it. Your presets sync with
+              your data and work everywhere the built-in ones do, for any module, including ones you make later; a settings file can name one by its name.
+            </p>
           </section>
 
           <section id="help-study" className="help-section" aria-labelledby="h-study">
@@ -416,7 +422,22 @@ export function HelpPage({ section }: { section: string | null }) {
                 your weak topics. Questions sharing a stem stay together; the module’s preset sets the scoring and, in exam mode, the time.
               </li>
               <li>
+                <strong>Weakest first</strong> asks the questions you are least sure of: those wrong last time, then those still being learned, then
+                ones you haven’t tried, then secure ones, oldest first. Choose how many; it starts at the module preset’s number of questions.
+              </li>
+              <li>
                 <strong>Redo my mistakes</strong> asks every question whose latest answer was wrong or partly wrong.
+              </li>
+              <li>
+                <strong>Topic map</strong>: each topic as a tile, coloured by how well you know it (shaky, learning, secure, not tried), weakest first.
+              </li>
+              <li>
+                <strong>Exam countdown</strong>: set a module’s exam date to see the days left, the questions still to secure, and, once Tally knows your
+                pace, about how long that will take. Upcoming exams are listed on the dashboard.
+              </li>
+              <li>
+                <strong>Cram</strong>: choose 10 to 60 minutes and, if you like, topics. Tally asks rounds of eight, weakest first; what you miss comes
+                back in the next round until you get it right. The clock is real time, so it keeps going between rounds.
               </li>
               <li>
                 <strong>Review due</strong> is spaced repetition: right answers come back after 1, 3, 7, 14, 30 and 60 days; a wrong answer brings the
@@ -437,6 +458,47 @@ export function HelpPage({ section }: { section: string | null }) {
               <li>
                 <strong>Export</strong> an attempt from its results, or every answer from History, as CSV or JSON: question id, topic, traps, source, your
                 answer, the right answer, score, time and date.
+              </li>
+            </ul>
+          </section>
+
+          <section id="help-reading" className="help-section" aria-labelledby="h-reading">
+            <h2 id="h-reading">Materials, notes and Claude</h2>
+            <ul className="help-list">
+              <li>
+                <strong>Read a material in Tally</strong> from its module’s Study materials. A PDF shows as it looks, with zoom and page jump; any file
+                can be read as text, page by page. Tally reopens it where you left off.
+              </li>
+              <li>
+                <strong>Open a question’s source</strong>: in results, a question whose source names one of the module’s materials, like “Week 3 slides,
+                p. 12”, has <strong>Open source</strong>, which opens that page. Other sources are shown as before. Turn the links off in Settings →
+                Materials. For a quiz made outside Tally, write the source as the material’s name, then the page.
+              </li>
+              <li>
+                <strong>Highlights and notes</strong>: select text on a page to highlight it in one of four colours, add a note, or ask Claude. Notes are
+                listed beside the page and sync with your data.
+              </li>
+              <li>
+                <strong>Explain this</strong> asks Claude about the selected text, or your own question about it, with the page around it. The answer is
+                kept on the highlight. It uses Claude Code if it is installed, or the AI model from your key; otherwise <strong>Copy for Claude</strong>{' '}
+                copies the question to paste into any Claude chat.
+              </li>
+              <li>
+                <strong>Quiz me on this page</strong> opens New quiz with just that page: Generate with AI uses only its text, and Make it with Claude asks
+                Claude for that page alone.
+              </li>
+              <li>
+                <strong>Explain with Claude</strong>, under a wrong answer in results: why your answer was wrong, the right idea and how to spot it next
+                time. It uses the question’s source page when there is one, and is kept with the attempt.
+              </li>
+              <li>
+                <strong>Study packs</strong>: from a module page or a result, Claude turns your mistakes into a report (how it went, patterns, what to do
+                next, scores by topic) and one slide per idea, each saved as a PDF, with practice questions as a draft quiz if you want them. Without
+                Claude Code or a key, copy the request to any Claude chat and paste its reply back.
+              </li>
+              <li>
+                <strong>Quick search</strong>: press {platform() === 'darwin' ? '⌘K' : 'Ctrl+K'} anywhere but in a quiz to find modules, quizzes,
+                questions, words inside materials (opened at their page) and your notes.
               </li>
             </ul>
           </section>

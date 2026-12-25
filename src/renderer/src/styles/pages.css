@@ -5022,3 +5022,230 @@
 .only-page.muted {
   background: var(--bg-sunk);
 }
+.mistake {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mistake-body {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Study packs */
+.pack-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pack-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule-card);
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.pack-row:hover {
+  border-color: var(--accent);
+}
+.pack-row-title {
+  flex: 1;
+  font-weight: 600;
+}
+.pack-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pack-report {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pack-block {
+  padding: 18px 20px;
+  border: 1px solid var(--rule-card);
+  border-radius: 12px;
+  background: var(--surface);
+  break-inside: avoid;
+}
+.pack-block h2 {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+.pack-numbers {
+  margin: 10px 0 0;
+  font-weight: 600;
+}
+.pack-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.pack-table th,
+.pack-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--rule-card);
+  text-align: left;
+}
+.pack-table th.num,
+.pack-table td.num {
+  text-align: right;
+  white-space: nowrap;
+}
+.pack-bar {
+  display: inline-block;
+  width: 80px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 4px;
+  vertical-align: middle;
+  background: linear-gradient(to right, var(--accent) var(--pct), var(--bg-sunk) var(--pct));
+}
+.pack-patterns li,
+.pack-plan li {
+  margin-bottom: 8px;
+}
+.pack-patterns strong {
+  display: block;
+}
+.pack-slides {
+  margin-top: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.pack-slides > h2 {
+  margin: 0;
+}
+.pack-slide {
+  aspect-ratio: 16 / 9;
+  padding: 32px 40px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--rule-card);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+.pack-slide-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.pack-slide h3 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.2;
+}
+.pack-slide-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 28px;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow: hidden;
+}
+.pack-slide-body .mini-h {
+  display: block;
+  margin: 8px 0 4px;
+}
+.pack-remember {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-left: 4px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 6px;
+  font-weight: 600;
+}
+.print-only {
+  display: none;
+}
+
+/* Printing a study pack: only the half asked for, without the app around it. */
+@media print {
+  .sidebar,
+  .titlebar,
+  .toasts,
+  .update-pill,
+  .sync-banner,
+  .no-print {
+    display: none !important;
+  }
+  .main {
+    position: static !important;
+    overflow: visible !important;
+  }
+  :root,
+  html,
+  body,
+  #root,
+  .shell,
+  .main,
+  .page.pack {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  .pack-block {
+    border-color: #d9dce3;
+  }
+  .print-only {
+    display: block;
+  }
+  .page.pack {
+    max-width: none;
+    padding: 0;
+  }
+  :root[data-print='report'] .pack-slides {
+    display: none;
+  }
+  :root[data-print='report'] .pack-report {
+    padding: 0.6in;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  :root[data-print='slides'] .pack-report {
+    display: none;
+  }
+  :root[data-print='slides'] .pack-slides {
+    margin: 0;
+    gap: 0;
+  }
+  :root[data-print='slides'] .pack-slide {
+    width: 13.333in;
+    height: 7.5in;
+    aspect-ratio: auto;
+    border: 0;
+    border-radius: 0;
+    padding: 0.6in 0.8in;
+    break-after: page;
+  }
+  :root[data-print='slides'] .pack-slide:last-child {
+    break-after: auto;
+  }
+  :root[data-print='slides'] .pack-slide-head {
+    font-size: 18px;
+  }
+  :root[data-print='slides'] .pack-slide h3 {
+    font-size: 44px;
+  }
+  :root[data-print='slides'] .pack-slide-body {
+    font-size: 24px;
+    gap: 48px;
+  }
+}

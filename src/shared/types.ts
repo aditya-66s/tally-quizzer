@@ -675,6 +675,8 @@ export interface ReviewQuestion {
   acceptedAnswers: string[] | null
   /** Active seconds on the question before the first option was chosen. */
   firstAnswerSeconds: number | null
+  /** What Claude explained about getting it wrong, when asked. */
+  mistake?: MistakeExplanation | null
 }
 
 export interface TopicTiming {
@@ -1290,4 +1292,81 @@ export interface ExplainRequest {
 export interface ExplainStatus {
   claudeCode: boolean
   aiKey: boolean
+}
+
+export type SearchKind = 'module' | 'quiz' | 'question' | 'material' | 'note'
+
+/** One result in quick search, and where it leads. */
+export interface SearchHit {
+  kind: SearchKind
+  /** The row's id: module, quiz, material or note. */
+  id: number
+  title: string
+  /** A line of context: the module, or the words around the match. */
+  detail: string | null
+  moduleColour: string | null
+  /** For a quiz or question: the quiz. For a material or note: the material. */
+  targetId: number
+  /** For a material or note: the page to open at. */
+  page: number | null
+}
+
+/** Claude on a wrong answer: why it was wrong, the right idea and how to spot it next time. */
+export interface MistakeExplanation {
+  why: string
+  correct: string
+  tip: string | null
+  answeredBy: string
+  at: string
+}
+
+/** What a study pack covers. */
+export interface PackScope {
+  moduleId: number
+  /** The quizzes whose mistakes it covers; empty for every quiz in the module. */
+  quizIds: number[]
+  /** Also write practice questions, saved as a draft quiz to check. */
+  practice: boolean
+}
+
+/** Numbers Tally works out itself and keeps with the pack. */
+export interface PackStats {
+  quizzes: { quizId: number; title: string; attempts: number; latest: number | null }[]
+  questions: number
+  wrong: number
+  topics: { topic: string; questions: number; wrong: number; percentage: number }[]
+  traps: { trap: string; count: number }[]
+}
+
+/** What Claude writes. Strings may use Tally's Markdown and LaTeX. */
+export interface PackContent {
+  summary: string
+  patterns: { title: string; detail: string }[]
+  plan: string[]
+  concepts: { title: string; topic: string | null; idea: string; misunderstanding: string; example: string | null; remember: string | null; source: string | null }[]
+}
+
+export interface StudyPackRow {
+  id: number
+  moduleId: number
+  title: string
+  createdAt: string
+  concepts: number
+  madeBy: string
+}
+
+export interface StudyPack extends StudyPackRow {
+  moduleName: string
+  moduleColour: string
+  scope: PackScope
+  stats: PackStats
+  content: PackContent
+}
+
+/** A study pack made: the pack, and the draft practice quiz when one was asked for. */
+export interface PackMade {
+  pack: StudyPackRow
+  draftId: number | null
+  /** Practice questions Claude wrote that Tally could not use. */
+  practiceProblem: string | null
 }

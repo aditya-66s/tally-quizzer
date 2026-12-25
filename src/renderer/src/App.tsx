@@ -21,6 +21,8 @@ import { Onboarding } from './pages/Onboarding'
 import { SyncDialogs, SyncProvider } from './components/Sync'
 import { PresetsProvider } from './lib/presets'
 import { ViewerPage } from './pages/Viewer'
+import { PackPage } from './pages/Pack'
+import { QuickSearch } from './components/QuickSearch'
 
 export function App() {
   const [boot, setBoot] = useState<BootState | null>(null)
@@ -130,6 +132,7 @@ function Shell({ onDataChanged, upgrade }: { onDataChanged: () => void; upgrade:
         </div>
       ) : null}
       <SyncDialogs />
+      <QuickSearch enabled={!focused} />
       <main id="main" className={route.name === 'viewer' ? 'main main-viewer' : 'main'}>
         {route.name === 'dashboard' && <Dashboard />}
         {route.name === 'modules' && <ModulesPage />}
@@ -139,6 +142,7 @@ function Shell({ onDataChanged, upgrade }: { onDataChanged: () => void; upgrade:
         {route.name === 'result' && <ResultsPage id={route.id} key={route.id} />}
         {route.name === 'history' && <HistoryPage initialModule={route.moduleId} initialQuiz={route.quizId} />}
         {route.name === 'help' && <HelpPage section={route.section} />}
+        {route.name === 'pack' && <PackPage id={route.id} key={route.id} />}
         {route.name === 'viewer' && <ViewerPage id={route.id} page={route.page ?? null} back={route.back ?? null} />}
         {route.name === 'settings' && <SettingsPage onDataChanged={onDataChanged} section={route.section ?? null} />}
         {route.name === 'upload' && (

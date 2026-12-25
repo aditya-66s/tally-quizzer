@@ -13,6 +13,7 @@ import { Dialog, Empty, ErrorNote, Field, Loading, Score, Toggle, Trend, useLoad
 import { StudyNumbersSection } from '../components/StudyNumbers'
 import { fmtNumber, fmtPct, fmtRelative, fmtRelativeInline, plural } from '../lib/format'
 import { go, href } from '../lib/router'
+import { PacksSection } from '../components/Packs'
 
 export function ModulePage({ id }: { id: number }) {
   const { data, error, reload } = useLoad(() => api('modules:detail', { id }), [id])
@@ -168,6 +169,8 @@ export function ModulePage({ id }: { id: number }) {
       <StudySection module={m} onChanged={reload} />
 
       <MaterialsSection moduleId={m.id} archived={!!m.archivedAt} />
+
+      <PacksSection moduleId={m.id} archived={!!m.archivedAt} />
 
       <section className="section" aria-labelledby="t-h">
         <div className="section-head">

@@ -9,6 +9,12 @@ import type {
   NoteColour,
   ExplainRequest,
   ExplainStatus,
+  SearchHit,
+  MistakeExplanation,
+  PackScope,
+  PackMade,
+  StudyPack,
+  StudyPackRow,
   CramRequest,
   CramStatus,
   ModuleSettings,
@@ -173,6 +179,18 @@ export interface IpcContract {
   'notes:explain': [ExplainRequest, MaterialNote]
   'notes:explainPrompt': [ExplainRequest, string]
   'notes:cancelExplain': [null, void]
+  'search:query': [{ text: string }, SearchHit[]]
+  'mistakes:explain': [{ attemptId: number; questionId: number }, MistakeExplanation]
+  'mistakes:prompt': [{ attemptId: number; questionId: number }, string]
+  'mistakes:cancel': [null, void]
+  'packs:list': [{ moduleId: number }, StudyPackRow[]]
+  'packs:get': [{ id: number }, StudyPack]
+  'packs:make': [PackScope, PackMade]
+  'packs:prompt': [PackScope, string]
+  'packs:fromReply': [PackScope & { reply: string }, PackMade]
+  'packs:cancel': [null, void]
+  'packs:delete': [{ id: number }, void]
+  'packs:pdf': [{ id: number; kind: 'report' | 'slides' }, string | null]
   'settings:getTheme': [void, ThemePreference]
   'settings:setTheme': [{ theme: ThemePreference }, void]
 
@@ -324,6 +342,18 @@ export const CHANNELS = [
   'notes:explain',
   'notes:explainPrompt',
   'notes:cancelExplain',
+  'search:query',
+  'mistakes:explain',
+  'mistakes:prompt',
+  'mistakes:cancel',
+  'packs:list',
+  'packs:get',
+  'packs:make',
+  'packs:prompt',
+  'packs:fromReply',
+  'packs:cancel',
+  'packs:delete',
+  'packs:pdf',
   'settings:getTheme',
   'settings:setTheme',
   'data:info',

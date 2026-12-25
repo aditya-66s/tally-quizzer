@@ -2,6 +2,31 @@
 
 Each version's section becomes its release notes, which Tally shows under **What's new** when it offers the update.
 
+## 1.9.0
+
+**Your own exam presets.** In Settings → Exam presets, make a preset with its own scoring, time limit, number of questions, marks and options, or copy FC1, CS1 or ELA to start from one. Your presets sync and work for every module, including ones you make later.
+
+**Studying:**
+- **Weakest first** asks the questions you are least sure of first, as many as you choose.
+- **Topic map**: each topic coloured by how well you know it.
+- **Exam countdown**: set a module's exam date to see the days left, the questions still to secure and about how long that will take. Upcoming exams are on the dashboard.
+- **Cram**: 10 to 60 minutes of rounds of eight, weakest first; what you miss comes back until you get it right.
+
+**Read your materials in Tally.** Open a study material to read it: PDFs as they look, with zoom, and any file as text, page by page.
+- **Open source**: in results, a question whose source names one of the module's materials, like “Week 3 slides, p. 12”, links to that page. Other questions look as before, and Settings → Materials turns the links off.
+- **Highlights and notes**: select text to highlight it, add a note, or ask Claude to **Explain this**. Notes sync.
+- **Quiz me on this page** makes a quiz from just that page.
+
+**Claude and your mistakes:**
+- **Explain with Claude** under a wrong answer: why it was wrong, the right idea, and how to spot it next time.
+- **Study packs**: Claude turns your mistakes into a report and a set of slides, each saved as a PDF, with practice questions as a draft quiz.
+- These use Claude Code when it is installed, or your AI key. Without either, copy the request into any Claude chat.
+
+**Quick search.** Press Ctrl+K (⌘K on a Mac) to find modules, quizzes, questions, words in your materials and your notes.
+
+**Fixes:**
+- Module settings (preset, topics, and now the exam date) changed on one computer reach the other when they sync. Before, a module that was already on both computers kept its old settings.
+
 ## 1.8.1
 
 **Fixes:**

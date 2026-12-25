@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { presetName } from '../../../shared/presets'
-import type { AiStatus, AttemptResult, ReviewQuestion } from '../../../shared/types'
+import type { AiStatus, AttemptResult, MistakeExplanation, ReviewQuestion } from '../../../shared/types'
 import { MarkEditor, MarkingTable } from '../components/Marking'
 import { MarkWithClaude } from '../components/Claude'
 import { api, errorMessage } from '../api'
@@ -13,6 +13,9 @@ import { band, fmtDateTime, fmtDue, fmtDuration, fmtMarks, fmtRelativeInline, pl
 import { go, href } from '../lib/router'
 import { CramPanel } from '../components/Cram'
 import { SourceLink, SourceLinks } from '../components/SourceLink'
+import { canExplain } from '../../../shared/mistakes'
+import { ClaudeLogo } from '../components/Brand'
+import { PackDialog } from '../components/Packs'
 
 type Filter = 'all' | 'wrong' | 'flagged'
 
@@ -231,6 +234,7 @@ export function ResultsPage({ id }: { id: number }) {
         <div className="section-head">
           <h2 id="review-h">Review</h2>
           <div className="section-tools">
+            {data.questions.some(canExplain) ? <PackButton moduleId={a.moduleId} quizId={a.quizId} /> : null}
             <ExportButtons attemptId={a.id} />
             <Segmented
               label="Show"
@@ -454,8 +458,98 @@ function ReviewItem({
           </p>
         </div>
       ) : null}
+      {canExplain(q) ? <MistakeExplain q={q} attemptId={attemptId} /> : null}
       <QuestionHistory q={q} />
     </li>
+  )
+}
+
+/** A study pack from this quiz's mistakes. */
+function PackButton({ moduleId, quizId }: { moduleId: number; quizId: number }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(true)} data-testid="result-pack">
+        <ClaudeLogo size={14} /> Study pack
+      </button>
+      <PackDialog open={open} moduleId={moduleId} quizIds={[quizId]} onClose={() => setOpen(false)} onMade={() => setOpen(false)} />
+    </>
+  )
+}
+
+/** Explain with Claude: why this answer was wrong, kept with the attempt. */
+function MistakeExplain({ q, attemptId }: { q: ReviewQuestion; attemptId: number }) {
+  const [m, setM] = useState<MistakeExplanation | null>(q.mistake ?? null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const toast = useToast()
+  const ask = async (): Promise<void> => {
+    setBusy(true)
+    setError(null)
+    try {
+      setM(await api('mistakes:explain', { attemptId, questionId: q.id }))
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const copy = async (): Promise<void> => {
+    try {
+      await api('help:copy', { text: await api('mistakes:prompt', { attemptId, questionId: q.id }) })
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch (e) {
+      toast(errorMessage(e), 'bad')
+    }
+  }
+  return (
+    <div className="mistake" data-testid="mistake">
+      {m ? (
+        <div className="mistake-body" data-testid="mistake-explanation">
+          <div>
+            <span className="mini-h">Why your answer was wrong</span>
+            <RichText text={m.why} />
+          </div>
+          <div>
+            <span className="mini-h">The right idea</span>
+            <RichText text={m.correct} />
+          </div>
+          {m.tip ? (
+            <div>
+              <span className="mini-h">Next time</span>
+              <RichText text={m.tip} />
+            </div>
+          ) : null}
+          <span className="faint small">Explained by {m.answeredBy}</span>
+        </div>
+      ) : null}
+      {error ? (
+        <p className="small error-text" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="row-wrap">
+        {busy ? (
+          <>
+            <span className="small muted" aria-live="polite">
+              Claude is explaining…
+            </span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void api('mistakes:cancel', null)}>
+              Stop
+            </button>
+          </>
+        ) : (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void ask()} data-testid="explain-mistake">
+            <ClaudeLogo size={14} /> {m ? 'Explain it another way' : 'Explain with Claude'}
+          </button>
+        )}
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void copy()} disabled={busy} data-testid="copy-mistake">
+          <Icon name={copied ? 'check' : 'copy'} size={14} /> {copied ? 'Copied' : 'Copy for Claude'}
+        </button>
+      </div>
+    </div>
   )
 }
 

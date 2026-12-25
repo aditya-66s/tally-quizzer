@@ -956,6 +956,21 @@ export function getResult(db: DB, id: number): AttemptResult {
     if (b) best = { attemptNumber: b.attempt_number, percentage: b.percentage }
   }
 
+  // Claude's explanations of wrong answers, where asked for.
+  const explained = new Map(
+    (
+      db.prepare('SELECT question_id, why, correct, tip, answered_by, updated_at FROM mistake_notes WHERE attempt_id = ?').all(id) as {
+        question_id: number
+        why: string
+        correct: string
+        tip: string | null
+        answered_by: string
+        updated_at: string
+      }[]
+    ).map((r) => [r.question_id, { why: r.why, correct: r.correct, tip: r.tip, answeredBy: r.answered_by, at: r.updated_at }])
+  )
+  for (const q of questions) q.mistake = explained.get(q.id) ?? null
+
   return {
     attempt: row,
     settings,

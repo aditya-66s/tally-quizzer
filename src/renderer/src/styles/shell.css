@@ -426,3 +426,32 @@
     animation: none;
   }
 }
+
+.sidebar-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 16px 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--rule-card);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-3, var(--ink-2));
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+.sidebar-search:hover {
+  border-color: var(--ink-3, var(--rule-card));
+  color: var(--ink);
+}
+.sidebar-search span {
+  flex: 1;
+}
+.sidebar-kbd {
+  font: 600 11px/1 var(--font-ui, inherit);
+  padding: 3px 5px;
+  border-radius: 4px;
+  background: var(--bg-sunk);
+}
