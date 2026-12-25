@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { allPresets, attemptPace, parsePresetId, presetOf, setCustomPresetSource, type PresetInput } from '../../src/shared/presets'
 import { deletePreset, listCustomPresets, savePreset } from '../../src/main/services/presets'
+import { validateQuizCsv } from '../../src/main/csv/validate'
 import { readModuleSettings, readQuizSettings, setModuleSettings } from '../../src/main/services/quizSettings'
 import { commitImport, previewImport } from '../../src/main/services/quizzes'
 import { createModule } from '../../src/main/services/modules'
@@ -110,5 +111,64 @@ describe('presets you make', () => {
     savePreset(laptop, MIDTERM, null)
     mergeInto(home, laptop)
     expect(listCustomPresets(home).map((x) => x.name)).toEqual(['MATH1 midterm', 'MATH1 midterm (2)'])
+  })
+})
+
+describe("changing Tally's presets", () => {
+  const cs1 = (): PresetInput => {
+    const p = presetOf('CS1')!
+    return { name: p.name, scoring: p.scoring, timeLimitMinutes: p.timeLimitMinutes, questionCount: p.questionCount, marksPerQuestion: p.marksPerQuestion, answers: p.answers, optionsPerQuestion: p.optionsPerQuestion, lastOption: p.lastOption, warnUnanswered: p.warnUnanswered }
+  }
+  const CS1_ROW = 'Q,a,b,c,d,None of the other answers,single,A'
+  const CS1_HEAD = 'question,option_a,option_b,option_c,option_d,option_e,type,correct'
+
+  it('CS1 is one mark a question; a change keeps its name and id, and modules using it follow', () => {
+    const d = db()
+    expect(presetOf('CS1')).toMatchObject({ marksPerQuestion: 1, timeLimitMinutes: 120 })
+    const m = createModule(d, { name: 'Programming', code: null, colour: 'cobalt', description: null })
+    setModuleSettings(d, m.id, { ...readModuleSettings(d, m.id), preset: 'CS1' })
+
+    const saved = savePreset(d, { ...cs1(), name: 'ignored', timeLimitMinutes: 90, marksPerQuestion: 2 }, 'CS1')
+    expect(saved).toMatchObject({ id: 'CS1', name: 'CS1', edited: true, timeLimitMinutes: 90, marksPerQuestion: 2 })
+    expect(saved.custom).toBeUndefined()
+    expect(presetOf('CS1')).toMatchObject({ timeLimitMinutes: 90, marksPerQuestion: 2, lastOption: 'None of the other answers', equalMarks: true, penalties: false })
+    expect(allPresets().map((p) => p.id)).toEqual(['FC1', 'CS1', 'ELA'])
+    expect(allPresets().filter((p) => p.custom)).toEqual([])
+    expect(readModuleSettings(d, m.id).preset).toBe('CS1')
+    expect(validateQuizCsv(`${CS1_HEAD}\n${CS1_ROW}`, { preset: 'CS1' }).questions[0].marks).toBe(2)
+    expect(parsePresetId('cs1')).toBe('CS1')
+    // Changing it again keeps one change, not two.
+    savePreset(d, { ...cs1(), marksPerQuestion: 3 }, 'CS1')
+    expect(d.prepare('SELECT COUNT(*) FROM presets').pluck().get()).toBe(1)
+    expect(presetOf('CS1')?.marksPerQuestion).toBe(3)
+    // A preset you make can't take a changed preset's stored name.
+    expect(savePreset(d, { ...MIDTERM, name: 'CS1 (changed)' }, null).name).toBe('CS1 (changed)')
+
+    deletePreset(d, 'CS1')
+    expect(presetOf('CS1')).toMatchObject({ marksPerQuestion: 1, timeLimitMinutes: 120 })
+    expect(presetOf('CS1')?.edited).toBeUndefined()
+    expect(readModuleSettings(d, m.id).preset).toBe('CS1')
+  })
+
+  it('FC1 keeps its option marks when changed; the change syncs, newest first, and so does a reset', () => {
+    const a = db()
+    const b = freshDb().db
+    open.push(b)
+    const fc1 = presetOf('FC1')!
+    savePreset(a, { name: 'FC1', scoring: fc1.scoring, timeLimitMinutes: 100, questionCount: 8, marksPerQuestion: null, answers: 'any', optionsPerQuestion: null, lastOption: null, warnUnanswered: false }, 'FC1')
+    expect(presetOf('FC1')).toMatchObject({ wantsOptionMarks: true, penalties: true, questionCount: 8 })
+
+    mergeInto(b, a)
+    expect(listCustomPresets(b)).toMatchObject([{ id: 'FC1', edited: true, timeLimitMinutes: 100 }])
+    // Changed later on the other computer: that one wins on both.
+    const later = listCustomPresets(b)[0]
+    b.prepare("UPDATE presets SET settings_json = json_set(settings_json, '$.timeLimitMinutes', 75), updated_at = '2999-01-01T00:00:00.000Z'").run()
+    mergeInto(a, b)
+    expect(listCustomPresets(a)).toMatchObject([{ id: 'FC1', timeLimitMinutes: 75 }])
+    expect(later.id).toBe('FC1')
+    // Reset on one, then synced: back to Tally's on both.
+    deletePreset(a, 'FC1')
+    mergeInto(b, a)
+    expect(listCustomPresets(b)).toEqual([])
   })
 })

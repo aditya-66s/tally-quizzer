@@ -2,6 +2,13 @@
 
 Each version's section becomes its release notes, which Tally shows under **What's new** when it offers the update.
 
+## 1.9.2
+
+**Change FC1, CS1 and ELA.** In Settings → Exam presets, each of Tally's presets now has **Edit**: change its time limit, number of questions, marks, options or scoring. Modules and quizzes that use it follow the change, and it syncs. **Reset** puts it back as Tally ships it.
+
+**Fixes:**
+- CS1 questions are worth 1 mark each, not 4. Imports under CS1 give each question 1 mark, and Claude is told the same.
+
 ## 1.9.1
 
 **Quizzes from Claude link to their pages.** When Claude makes a quiz, through Tally's connector or from the prompt you copy, it now writes each question's source as the material's name and page, such as “Week 3 slides, p. 12”. In results, **Open source** then takes you to that page. Quizzes you already have are unchanged.

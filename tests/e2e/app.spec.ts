@@ -739,6 +739,20 @@ test.describe('packaged app', () => {
     await expect(r.page.getByTestId('custom-preset')).toContainText('MATH1 midterm')
     if (process.env.TALLY_SHOTS) await r.page.getByTestId('preset-settings').screenshot({ path: path.join(process.env.TALLY_SHOTS, 'preset-settings.png') })
 
+    // Tally's own presets can be changed too, and put back.
+    const cs1 = r.page.locator('[data-testid="builtin-preset"][data-preset="CS1"]')
+    await expect(cs1).toContainText('25 questions × 1 mark in 2 hours')
+    await cs1.getByTestId('edit-preset').click()
+    await expect(r.page.locator('#pr-name')).toHaveValue('CS1')
+    await r.page.locator('#pr-time').fill('90')
+    await r.page.getByTestId('save-preset').click()
+    await expect(cs1).toContainText('Built in, changed')
+    await expect(cs1).toContainText('25 questions × 1 mark in 90 minutes')
+    await cs1.getByTestId('reset-preset').click()
+    await r.page.getByTestId('confirm-reset-preset').click()
+    await expect(cs1).toContainText('25 questions × 1 mark in 2 hours')
+    await expect(cs1.getByTestId('reset-preset')).toHaveCount(0)
+
     await createModule(r.page, 'Maths')
     await r.page.getByTestId('module-settings').click()
     await r.page.locator('#ms-preset').selectOption({ label: 'MATH1 midterm' })
@@ -818,7 +832,7 @@ test.describe('packaged app', () => {
     await shot('r3-02-blanks')
     await r.page.getByTestId('submit-anyway').click()
     await expect(r.page.getByTestId('result-pct')).toBeVisible()
-    await expect(r.page.getByTestId('result-mark')).toHaveText(/^4\s*\/\s*20$/)
+    await expect(r.page.getByTestId('result-mark')).toHaveText(/^1\s*\/\s*5$/)
     await expect(r.page.getByTestId('review-source').first()).toContainText('Sample paper Q1')
     await expect(r.page.getByTestId('question-history').first()).toContainText('next review tomorrow')
     await expect(r.page.getByTestId('traps-fallen')).toContainText('off-by-one')
@@ -830,7 +844,7 @@ test.describe('packaged app', () => {
     await expect.poll(() => fs.existsSync(attemptCsv)).toBe(true)
     const exported = fs.readFileSync(attemptCsv, 'utf8')
     expect(exported).toContain('question_id')
-    expect(exported).toMatch(/cs1-s-01,1,Expressions,integer division,Sample paper Q1,single,B,B,4,4,yes/)
+    expect(exported).toMatch(/cs1-s-01,1,Expressions,integer division,Sample paper Q1,single,B,B,1,1,yes/)
 
     // The module: four mistakes, none secure yet; the topic map puts the shaky topics first.
     await r.page.locator('.crumbs').getByRole('link', { name: 'CS1', exact: true }).click()

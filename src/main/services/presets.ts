@@ -1,6 +1,6 @@
 import type { DB } from '../db/connection'
 import type { MarkingMode } from '../../shared/types'
-import { describePreset, PRESETS, type Preset, type PresetInput } from '../../shared/presets'
+import { describePreset, isBuiltInPresetId, PRESETS, type BuiltInPresetId, type Preset, type PresetInput } from '../../shared/presets'
 import { UserError } from './rows'
 import { changeStamp } from './quizSettings'
 
@@ -25,10 +25,10 @@ function clean(input: PresetInput): PresetInput {
   }
 }
 
-function toPreset(uid: string, s: PresetInput): Preset {
+function toPreset(uid: string, s: PresetInput, builtIn: BuiltInPresetId | null = null): Preset {
   const body: Omit<Preset, 'id' | 'summary'> = {
-    name: s.name,
-    custom: true,
+    name: builtIn ? PRESETS[builtIn].name : s.name,
+    ...(builtIn ? { edited: true } : { custom: true }),
     scoring: s.scoring,
     timeLimitMinutes: s.timeLimitMinutes,
     questionCount: s.questionCount,
@@ -41,25 +41,82 @@ function toPreset(uid: string, s: PresetInput): Preset {
     warnUnanswered: s.warnUnanswered,
     wantsOptionMarks: s.scoring === 'custom'
   }
-  return { id: `custom:${uid}`, summary: describePreset(body), ...body }
+  // A changed FC1 keeps FC1's own rules that the form doesn't ask about.
+  if (builtIn) {
+    const o = PRESETS[builtIn]
+    body.equalMarks = s.marksPerQuestion !== null || o.equalMarks
+    body.penalties = s.scoring === o.scoring ? o.penalties : body.penalties
+    body.wantsOptionMarks = s.scoring === o.scoring ? o.wantsOptionMarks : body.wantsOptionMarks
+  }
+  return { id: builtIn ?? `custom:${uid}`, summary: describePreset(body), ...body }
 }
 
-/** The presets you made, by name. */
+interface Stored {
+  uid: string
+  name: string
+  settings_json: string
+  updated_at: string
+}
+
+/** A stored row's settings, and which of Tally's presets it changes, if it does. */
+function read(r: Stored): { s: PresetInput; builtIn: BuiltInPresetId | null } {
+  let v: Partial<PresetInput> & { builtIn?: unknown } = {}
+  try {
+    v = JSON.parse(r.settings_json) as typeof v
+  } catch {
+    /* defaults */
+  }
+  const builtIn = typeof v.builtIn === 'string' && isBuiltInPresetId(v.builtIn) ? v.builtIn : null
+  return { s: clean({ ...(v as PresetInput), name: r.name }), builtIn }
+}
+
+const allRows = (db: DB): Stored[] =>
+  db.prepare('SELECT uid, name, settings_json, updated_at FROM presets ORDER BY updated_at DESC, id DESC').all() as Stored[]
+
+/** The rows that change one of Tally's presets, newest first. */
+const editRows = (db: DB, id: BuiltInPresetId): Stored[] => allRows(db).filter((r) => read(r).builtIn === id)
+
+/**
+ * The presets you made, by name, and Tally's presets you changed (marked edited). A change to one
+ * of Tally's is kept as a row with builtIn in its settings; if two computers each changed it, the
+ * newest wins.
+ */
 export function listCustomPresets(db: DB): Preset[] {
-  const rows = db.prepare('SELECT uid, name, settings_json FROM presets ORDER BY name COLLATE NOCASE').all() as {
-    uid: string
-    name: string
-    settings_json: string
-  }[]
-  return rows.map((r) => {
-    let s: Partial<PresetInput> = {}
-    try {
-      s = JSON.parse(r.settings_json) as Partial<PresetInput>
-    } catch {
-      /* defaults */
+  const mine: Preset[] = []
+  const edits = new Map<BuiltInPresetId, Preset>()
+  for (const r of allRows(db)) {
+    const { s, builtIn } = read(r)
+    if (builtIn) {
+      if (!edits.has(builtIn)) edits.set(builtIn, toPreset(r.uid, s, builtIn))
+    } else mine.push(toPreset(r.uid, s))
+  }
+  mine.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+  return [...edits.values(), ...mine]
+}
+
+/** Change one of Tally's presets (FC1, CS1, ELA). Modules and quizzes using it follow the change. */
+export function saveBuiltInEdit(db: DB, id: BuiltInPresetId, input: PresetInput): Preset {
+  const s = clean({ ...input, name: PRESETS[id].name })
+  const { name: _name, ...settings } = s
+  const json = JSON.stringify({ ...settings, builtIn: id })
+  const now = new Date().toISOString()
+  const [latest, ...older] = editRows(db, id)
+  return db.transaction(() => {
+    for (const r of older) db.prepare('DELETE FROM presets WHERE uid = ?').run(r.uid)
+    if (latest) {
+      db.prepare('UPDATE presets SET settings_json = ?, updated_at = ? WHERE uid = ?').run(json, now, latest.uid)
+      return toPreset(latest.uid, s, id)
     }
-    return toPreset(r.uid, clean({ ...(s as PresetInput), name: r.name }))
-  })
+    const rowId = db.prepare('INSERT INTO presets (name, settings_json, created_at, updated_at) VALUES (?, ?, ?, ?)').run(`${PRESETS[id].name} (changed)`, json, now, now).lastInsertRowid
+    return toPreset(db.prepare('SELECT uid FROM presets WHERE id = ?').pluck().get(rowId) as string, s, id)
+  })()
+}
+
+/** Put one of Tally's presets back as Tally ships it. */
+export function resetBuiltIn(db: DB, id: BuiltInPresetId): void {
+  db.transaction(() => {
+    for (const r of editRows(db, id)) db.prepare('DELETE FROM presets WHERE uid = ?').run(r.uid)
+  })()
 }
 
 function checkName(db: DB, name: string, uid: string | null): void {
@@ -68,8 +125,8 @@ function checkName(db: DB, name: string, uid: string | null): void {
   if (Object.values(PRESETS).some((p) => p.name.toLowerCase() === lower || p.id.toLowerCase() === lower)) {
     throw new UserError(`${name} is one of Tally's presets. Choose another name.`)
   }
-  const other = db.prepare('SELECT uid FROM presets WHERE name = ? COLLATE NOCASE').pluck().get(name) as string | undefined
-  if (other && other !== uid) throw new UserError(`You already have a preset called ${name}.`)
+  const other = allRows(db).find((r) => !read(r).builtIn && r.name.toLowerCase() === lower)
+  if (other && other.uid !== uid) throw new UserError(`You already have a preset called ${name}.`)
 }
 
 const uidOf = (id: string): string => {
@@ -80,6 +137,7 @@ const uidOf = (id: string): string => {
 
 /** Make a preset, or change one (by its id). Returns it as it is saved. */
 export function savePreset(db: DB, input: PresetInput, id: string | null): Preset {
+  if (id !== null && isBuiltInPresetId(id)) return saveBuiltInEdit(db, id, input)
   const s = clean(input)
   const now = new Date().toISOString()
   const { name, ...settings } = s
@@ -98,6 +156,7 @@ export function savePreset(db: DB, input: PresetInput, id: string | null): Prese
 
 /** Delete a preset. Modules, quizzes and drafts that used it go back to no preset. */
 export function deletePreset(db: DB, id: string): void {
+  if (isBuiltInPresetId(id)) return resetBuiltIn(db, id)
   const uid = uidOf(id)
   db.transaction(() => {
     for (const table of ['modules', 'quizzes']) {

@@ -61,10 +61,10 @@ describe('presets', () => {
 })
 
 describe('CS1 checks at import', () => {
-  it('accepts a proper row, gives it 4 marks and pins option E', () => {
+  it('accepts a proper row, gives it 1 mark and pins option E', () => {
     const v = validateQuizCsv(cs1(cs1Row('Q1'), cs1Row('Q2', 'None of the other answers.', 'E')), { preset: 'CS1' })
     expect(v.errors).toEqual([])
-    expect(v.questions.map((q) => q.marks)).toEqual([4, 4])
+    expect(v.questions.map((q) => q.marks)).toEqual([1, 1])
     expect(v.questions.every((q) => q.options[4].pinned)).toBe(true)
     expect(v.warnings.some((w) => /25 questions; this file has 2/.test(w.message))).toBe(true)
   })
@@ -88,12 +88,12 @@ describe('CS1 checks at import', () => {
     expect(v.errors[0]).toMatchObject({ row: 2, column: 'option_e', message: expect.stringMatching(/All of the above/) })
   })
 
-  it('rejects other question types, and warns about marks other than 4', () => {
-    const v = validateQuizCsv([`${CS1_HEAD},marks`, 'Q,,,,,,short,42,4', `${cs1Row('Q2')},4`].join('\n'), { preset: 'CS1' })
+  it('rejects other question types, and warns about marks other than 1', () => {
+    const v = validateQuizCsv([`${CS1_HEAD},marks`, 'Q,,,,,,short,42,1', `${cs1Row('Q2')},1`].join('\n'), { preset: 'CS1' })
     expect(v.errors.map((e) => [e.row, e.column])).toEqual([[2, 'type']])
-    const w = validateQuizCsv([`${CS1_HEAD},marks`, `${cs1Row('Q1')},4`, `${cs1Row('Q2')},2`].join('\n'), { preset: 'CS1' })
+    const w = validateQuizCsv([`${CS1_HEAD},marks`, `${cs1Row('Q1')},1`, `${cs1Row('Q2')},2`].join('\n'), { preset: 'CS1' })
     expect(w.ok).toBe(true)
-    expect(w.warnings.some((x) => x.row === 3 && /worth 4 marks; this one is worth 2/.test(x.message))).toBe(true)
+    expect(w.warnings.some((x) => x.row === 3 && /worth 1 mark; this one is worth 2/.test(x.message))).toBe(true)
   })
 
   it('leaves the same file alone without the preset', () => {
@@ -240,9 +240,9 @@ describe('shipped preset examples', () => {
     })
   }
 
-  it('CS1: every question is worth 4 with E pinned; FC1 negative marks floor at 0', () => {
+  it('CS1: every question is worth 1 with E pinned; FC1 negative marks floor at 0', () => {
     const cs1 = validateQuizCsv(readSample('cs1_example.csv'), { preset: 'CS1' })
-    expect(cs1.questions.map((q) => q.marks)).toEqual([4, 4, 4, 4, 4])
+    expect(cs1.questions.map((q) => q.marks)).toEqual([1, 1, 1, 1, 1])
     expect(cs1.questions.every((q) => q.options[4].pinned && q.options[4].text === 'None of the other answers')).toBe(true)
     const fc1 = validateQuizCsv(readSample('fc1_example.csv'), { preset: 'FC1' })
     for (const q of fc1.questions) {

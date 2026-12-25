@@ -128,7 +128,7 @@ export const SVG_RULE = `An SVG must be self-contained: an xmlns and a viewBox, 
 
 /** The extra rules for a quiz written for one of the exam presets. */
 export const EXAM_RULES = `- FC1: single and multi questions only, any number of right options. Every question has marks 10 and option_marks with one number per filled option, in order: the right options' marks add up to exactly 10, shared equally (two right options: 5 each; three: 3.34, 3.33 and 3.33, never 3.3333), and each wrong option gets -5.
-- CS1: single questions only, exactly five options, exactly one right answer, and option_e is exactly "None of the other answers" (it can be the right answer). marks is 4.
+- CS1: single questions only, exactly five options, exactly one right answer, and option_e is exactly "None of the other answers" (it can be the right answer). marks is 1.
 - ELA: single and multi questions, any number of right options, every question worth the same marks.`
 
 export const CSV_QUOTING_RULE = `Wrap any field containing a comma, a quote or a line break in double quotes. Write a double quote inside one as "".`

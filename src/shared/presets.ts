@@ -13,6 +13,8 @@ export interface Preset {
   name: string
   /** One you made in Settings (saved in your data and synced), not one of Tally's. */
   custom?: boolean
+  /** One of Tally's that you changed in Settings (kept with your data, so it syncs). */
+  edited?: boolean
   /** One line for menus and the docs. */
   summary: string
   scoring: MarkingMode
@@ -57,11 +59,11 @@ export const PRESETS: Record<BuiltInPresetId, Preset> = {
   CS1: {
     id: 'CS1',
     name: 'CS1',
-    summary: '25 questions × 4 marks in 2 hours; one answer from five options, the last always “None of the other answers”; no penalty for wrong answers.',
+    summary: '25 questions × 1 mark in 2 hours; one answer from five options, the last always “None of the other answers”; no penalty for wrong answers.',
     scoring: 'strict',
     timeLimitMinutes: 120,
     questionCount: 25,
-    marksPerQuestion: 4,
+    marksPerQuestion: 1,
     equalMarks: true,
     answers: 'single',
     optionsPerQuestion: 5,
@@ -114,12 +116,17 @@ export function setCustomPresetSource(source: () => Preset[]): void {
 
 export const isCustomPresetId = (id: string): boolean => id.startsWith('custom:')
 
-/** Every preset: Tally's, then yours by name. */
+export const isBuiltInPresetId = (id: string): id is BuiltInPresetId => (BUILT_IN_PRESET_IDS as string[]).includes(id)
+
+/** One of Tally's presets as it is now: as you changed it, or as Tally ships it. */
+const builtIn = (id: BuiltInPresetId): Preset => customSource().find((p) => p.edited && p.id === id) ?? PRESETS[id]
+
+/** Every preset: Tally's (as you changed them), then yours by name. */
 export function allPresets(): Preset[] {
   const mine = customSource()
     .filter((p) => p.custom)
     .sort((a, b) => a.name.localeCompare(b.name))
-  return [...BUILT_IN_PRESET_IDS.map((id) => PRESETS[id]), ...mine]
+  return [...BUILT_IN_PRESET_IDS.map(builtIn), ...mine]
 }
 
 /** Every preset's id, Tally's first. */
@@ -128,7 +135,7 @@ export const presetIds = (): PresetId[] => allPresets().map((p) => p.id)
 /** A preset by id: null when there is none (say, one you made and later deleted). */
 export function presetOf(id: PresetId | null | undefined): Preset | null {
   if (!id) return null
-  if ((BUILT_IN_PRESET_IDS as string[]).includes(id)) return PRESETS[id as BuiltInPresetId]
+  if (isBuiltInPresetId(id)) return builtIn(id)
   if (!isCustomPresetId(id)) return null
   return customSource().find((p) => p.id === id) ?? null
 }
@@ -153,7 +160,7 @@ export function describePreset(p: Omit<Preset, 'summary' | 'id'>): string {
   }
   const hours = p.timeLimitMinutes % 60 === 0 ? `${p.timeLimitMinutes / 60} hour${p.timeLimitMinutes === 60 ? '' : 's'}` : `${p.timeLimitMinutes} minutes`
   const parts = [
-    p.questionCount ? `${p.questionCount} questions${p.marksPerQuestion ? ` × ${p.marksPerQuestion} marks` : ''} in ${hours}` : hours,
+    p.questionCount ? `${p.questionCount} questions${p.marksPerQuestion ? ` × ${p.marksPerQuestion} mark${p.marksPerQuestion === 1 ? '' : 's'}` : ''} in ${hours}` : hours,
     p.answers === 'single' ? 'one answer per question' : 'one or more answers',
     p.optionsPerQuestion ? `${p.optionsPerQuestion} options` : null,
     p.lastOption ? `the last always “${p.lastOption}”` : null,
@@ -208,15 +215,15 @@ export const presetName = (id: PresetId | null | undefined): string => (id ? (pr
 /** The student's own presets as rules for Claude, one a line ("" when there are none). */
 export function customPresetRules(): string {
   return allPresets()
-    .filter((p) => p.custom)
-    .map((p) => `- ${p.name} (the student's own preset): ${p.summary}`)
+    .filter((p) => p.custom || p.edited)
+    .map((p) => (p.edited ? `- ${p.name}, as the student changed it (this replaces its rules above): ${p.summary}` : `- ${p.name} (the student's own preset): ${p.summary}`))
     .join('\n')
 }
 
 /** A guide with the student's own presets added after Tally's exam rules. */
 export const withCustomPresetRules = (guide: string): string => {
   const rules = customPresetRules()
-  return rules ? `${guide}\n\nThe student's own exam presets (pass the name as exam):\n${rules}\n` : guide
+  return rules ? `${guide}\n\nThe student's own exam presets and changes (pass the name as exam):\n${rules}\n` : guide
 }
 
 /** The chat prompt with every preset named in its Exam line, and the student's own rules added. */

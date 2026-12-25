@@ -408,6 +408,7 @@ export function HelpPage({ section }: { section: string | null }) {
               shuffle_options, warn_unanswered, show_pace.
             </p>
             <p>
+              <strong>Change FC1, CS1 or ELA</strong> with <strong>Edit</strong> in Settings → Exam presets; <strong>Reset</strong> puts one back.{' '}
               <strong>Make your own</strong> in <a href={href({ name: 'settings', section: 'presets' })}>Settings → Exam presets</a>: a name, scoring,
               time limit, number of questions, marks, answers per question and options. Copy a built-in one to start from it. Your presets sync with
               your data and work everywhere the built-in ones do, for any module, including ones you make later; a settings file can name one by its name.

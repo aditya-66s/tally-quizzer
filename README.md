@@ -209,7 +209,7 @@ A preset sets a quiz up like a real exam and checks the file against that exam's
 | Preset | The exam | Scoring | Import checks |
 |---|---|---|---|
 | **FC1** | 10 questions in 2 hours (12 minutes each); one or more right options | All or nothing with negative marks per option ([`option_marks`](#scoring-modes)), at least 0 per question | A warning for any choice question without `option_marks` |
-| **CS1** | 25 questions × 4 marks in 2 hours (4.8 minutes each); one answer from five | All or nothing, no penalty for a wrong answer; Tally warns about blanks before you submit | **Refuses** a row without exactly five options, without exactly one right answer, or whose E isn't "None of the other answers" (E is then pinned). Empty `marks` become 4; other marks are a warning |
+| **CS1** | 25 questions × 1 mark in 2 hours (4.8 minutes each); one answer from five | All or nothing, no penalty for a wrong answer; Tally warns about blanks before you submit | **Refuses** a row without exactly five options, without exactly one right answer, or whose E isn't "None of the other answers" (E is then pinned). Empty `marks` become 1; other marks are a warning |
 | **ELA** | 2 hours; any number of right options; equal marks | Partial credit with penalties for wrong ticks (as in Moodle), at least 0 per question | A warning when questions are worth different marks |
 
 A file with fewer questions than the exam (10 for FC1, 25 for CS1) gets a warning only; the pace target stays the exam's.

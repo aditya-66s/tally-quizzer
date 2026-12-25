@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BUILT_IN_PRESET_IDS, describePreset, PRESETS, type Preset, type PresetInput } from '../../../shared/presets'
+import { describePreset, isBuiltInPresetId, PRESETS, type Preset, type PresetInput } from '../../../shared/presets'
 import { SCORING_WORDS, type MarkingMode } from '../../../shared/types'
 import { api, errorMessage } from '../api'
 import { presetsChanged, usePresets } from '../lib/presets'
@@ -40,6 +40,8 @@ const inputOf = (p: Preset): PresetInput => ({
 export function PresetSettings() {
   const { presets } = usePresets()
   const mine = presets.filter((p) => p.custom)
+  const tallys = presets.filter((p) => !p.custom)
+  const [resetting, setResetting] = useState<Preset | null>(null)
   const [editing, setEditing] = useState<{ id: string | null; start: PresetInput } | null>(null)
   const [deleting, setDeleting] = useState<Preset | null>(null)
   const toast = useToast()
@@ -51,17 +53,27 @@ export function PresetSettings() {
         Presets you make are kept with your data, so they sync, and any module can use them, including ones you add later.
       </p>
       <ul className="preset-list">
-        {BUILT_IN_PRESET_IDS.map((id) => (
-          <li key={id} className="preset-row">
+        {tallys.map((p) => (
+          <li key={p.id} className="preset-row" data-testid="builtin-preset" data-preset={p.id}>
             <div>
               <p className="setting-name">
-                {PRESETS[id].name} <span className="tag">Built in</span>
+                {p.name} <span className="tag">{p.edited ? 'Built in, changed' : 'Built in'}</span>
               </p>
-              <p className="muted small">{PRESETS[id].summary}</p>
+              <p className="muted small">{p.summary}</p>
             </div>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing({ id: null, start: { ...inputOf(PRESETS[id]), name: `${PRESETS[id].name} copy` } })}>
-              Copy
-            </button>
+            <div className="row-actions">
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing({ id: p.id, start: inputOf(p) })} data-testid="edit-preset">
+                Edit
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing({ id: null, start: { ...inputOf(p), name: `${p.name} copy` } })}>
+                Copy
+              </button>
+              {p.edited ? (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setResetting(p)} data-testid="reset-preset">
+                  Reset
+                </button>
+              ) : null}
+            </div>
           </li>
         ))}
         {mine.map((p) => (
@@ -85,6 +97,39 @@ export function PresetSettings() {
         New preset
       </button>
       {editing ? <PresetDialog id={editing.id} start={editing.start} onClose={() => setEditing(null)} /> : null}
+      {resetting ? (
+        <Dialog
+          open
+          onClose={() => setResetting(null)}
+          title={`Reset ${resetting.name}?`}
+          footer={
+            <>
+              <button type="button" className="btn btn-ghost" onClick={() => setResetting(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn"
+                data-testid="confirm-reset-preset"
+                onClick={async () => {
+                  try {
+                    await api('presets:delete', { id: resetting.id })
+                    presetsChanged()
+                    toast(`${resetting.name} is back to Tally’s settings.`, 'good')
+                  } catch (e) {
+                    toast(errorMessage(e), 'bad')
+                  }
+                  setResetting(null)
+                }}
+              >
+                Reset
+              </button>
+            </>
+          }
+        >
+          <p>{resetting.name} goes back to Tally’s settings: {PRESETS[resetting.id as keyof typeof PRESETS]?.summary}</p>
+        </Dialog>
+      ) : null}
       {deleting ? (
         <Dialog
           open
@@ -168,11 +213,12 @@ function PresetDialog({ id, start, onClose }: { id: string | null; start: Preset
   const [error, setError] = useState<string | null>(null)
   const toast = useToast()
   const set = (patch: Partial<PresetInput>): void => setP({ ...p, ...patch })
+  const builtIn = id !== null && isBuiltInPresetId(id)
   const save = async (): Promise<void> => {
     try {
       const saved = await api('presets:save', { id, preset: { ...p, lastOption: p.lastOption?.trim() || null } })
       presetsChanged()
-      toast(`${saved.name} saved. Choose it in a module’s or quiz’s settings.`, 'good')
+      toast(builtIn ? `${saved.name} saved. Modules and quizzes using it follow the change.` : `${saved.name} saved. Choose it in a module’s or quiz’s settings.`, 'good')
       onClose()
     } catch (e) {
       setError(errorMessage(e))
@@ -195,8 +241,17 @@ function PresetDialog({ id, start, onClose }: { id: string | null; start: Preset
       }
     >
       {error ? <ErrorNote>{error}</ErrorNote> : null}
-      <Field label="Name" htmlFor="pr-name" hint="As menus show it, and the name to use in a tally.json settings file.">
-        <input id="pr-name" className="input" value={p.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. MATH1 midterm" autoFocus />
+      <Field label="Name" htmlFor="pr-name" hint={builtIn ? 'Tally’s presets keep their names. Copy it to make one with another name.' : 'As menus show it, and the name to use in a tally.json settings file.'}>
+        <input
+          id="pr-name"
+          className="input"
+          value={p.name}
+          maxLength={40}
+          onChange={(e) => set({ name: e.target.value })}
+          placeholder="e.g. MATH1 midterm"
+          autoFocus={!builtIn}
+          readOnly={builtIn}
+        />
       </Field>
       <Field label="Scoring" htmlFor="pr-scoring">
         <select id="pr-scoring" className="input" value={p.scoring} onChange={(e) => set({ scoring: e.target.value as MarkingMode })}>
@@ -223,7 +278,7 @@ function PresetDialog({ id, start, onClose }: { id: string | null; start: Preset
         unit="questions"
         fallback={20}
       />
-      <NumberOrNone id="pr-marks" label="Every question is worth the same marks" value={p.marksPerQuestion} onChange={(v) => set({ marksPerQuestion: v })} min={1} max={100} unit="marks" fallback={4} />
+      <NumberOrNone id="pr-marks" label="Every question is worth the same marks" value={p.marksPerQuestion} onChange={(v) => set({ marksPerQuestion: v })} min={1} max={100} unit="marks" fallback={1} />
       <NumberOrNone id="pr-options" label="Every question has the same number of options" value={p.optionsPerQuestion} onChange={(v) => set({ optionsPerQuestion: v })} min={2} max={26} unit="options" fallback={5} />
       <Toggle id="pr-single" checked={p.answers === 'single'} onChange={(on) => set({ answers: on ? 'single' : 'any' })} label="Exactly one right answer per question" />
       <Field label="Last option always reads (optional)" htmlFor="pr-last" hint="For exams whose last option is fixed, such as “None of the other answers”.">

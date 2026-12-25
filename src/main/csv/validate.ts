@@ -942,7 +942,7 @@ function presetChecks(
     if (p.marksPerQuestion !== null) {
       if (!extras.get(row)?.marksGiven) q.marks = p.marksPerQuestion
       else if (q.marks !== p.marksPerQuestion) {
-        warn({ row, column: 'marks', message: `${p.name} questions are worth ${p.marksPerQuestion} marks; this one is worth ${fmt(q.marks)}.`, fix: `Set marks to ${p.marksPerQuestion}, or leave it empty.` })
+        warn({ row, column: 'marks', message: `${p.name} questions are worth ${p.marksPerQuestion} mark${p.marksPerQuestion === 1 ? '' : 's'}; this one is worth ${fmt(q.marks)}.`, fix: `Set marks to ${p.marksPerQuestion}, or leave it empty.` })
       }
     }
     if (p.wantsOptionMarks && choice(q) && q.options.every((o) => o.marks === null)) {
