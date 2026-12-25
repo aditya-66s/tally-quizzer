@@ -1,7 +1,7 @@
 import type { DB } from '../db/connection'
 import { nowIso } from '../db/connection'
 import { paceSeconds, presetOf } from '../../shared/presets'
-import { dueForReview, isMistake, matchesFilter, sampleBank, scheduleFor, topicWeight, type BankQuestion } from '../../shared/study'
+import { isMistake, masteryOf, matchesFilter, sampleBank, scheduleFor, topicWeight, weakestFirst, type BankQuestion, type Mastery } from '../../shared/study'
 import type {
   AttemptPace,
   AttemptSettings,
@@ -135,6 +135,24 @@ export function keepGroupsTogether<T extends { group: string | null }>(list: rea
   return out
 }
 
+/**
+ * The first `count` questions of a ranked list, with every group whole: a group comes where its
+ * first ranked question falls, its questions in quiz order. The last group may run a little over.
+ */
+export function takeWithGroups<T extends { id: number; group: string | null }>(ranked: readonly T[], all: readonly T[], count: number): T[] {
+  const out: T[] = []
+  const placed = new Set<string>()
+  for (const q of ranked) {
+    if (out.length >= count) break
+    if (!q.group) out.push(q)
+    else if (!placed.has(q.group)) {
+      placed.add(q.group)
+      out.push(...all.filter((x) => x.group === q.group))
+    }
+  }
+  return out
+}
+
 /** The hidden quiz that holds a module's generated sets, made on first use. */
 export function bankQuiz(db: DB, moduleId: number): { quizId: number; versionId: number } {
   const found = db
@@ -163,7 +181,7 @@ function describeSet(req: StartSetRequest, n: number, quizTitle: string | null):
   const filters = [...req.topics, ...req.sources, ...req.traps.map((t) => `trap: ${t}`)]
   const scope = quizTitle ? ` from “${quizTitle}”` : ''
   const what =
-    req.kind === 'mistakes' ? `Your mistakes${scope}` : req.kind === 'review' ? `Review${scope}: due now` : `${n} questions${scope}`
+    req.kind === 'mistakes' ? `Your mistakes${scope}` : req.kind === 'review' ? `Weakest first${scope}` : `${n} questions${scope}`
   return [what, filters.length ? filters.join(', ') : '', req.kind === 'bank' && req.weightWeak ? 'weak topics first' : '']
     .filter(Boolean)
     .join(' · ')
@@ -196,12 +214,16 @@ export function startSet(db: DB, req: StartSetRequest, random: () => number = Ma
     if (req.kind === 'mistakes') {
       picked = eligible.filter((q) => isMistake(history.get(q.key) ?? []))
       if (picked.length === 0) throw new UserError('No mistakes to redo: your latest answer to every question here was right.')
+      picked = keepGroupsTogether(picked.slice(0, count))
     } else {
-      const due = dueForReview(eligible.map((q) => ({ ...q, schedule: scheduleFor(history.get(q.key) ?? [], now) })))
-      picked = due
-      if (picked.length === 0) throw new UserError('Nothing is due for review yet. Questions come back a day, then 3, 7, 14, 30 and 60 days after you get them right.')
+      if (eligible.length === 0) throw new UserError(pool.length ? 'No questions match those filters. Choose fewer.' : 'There are no questions here yet. Add a quiz to this module first.')
+      const ranked = weakestFirst(eligible.map((q) => ({ q, history: history.get(q.key) ?? [], schedule: scheduleFor(history.get(q.key) ?? [], now) })))
+      picked = takeWithGroups(
+        ranked.map((r) => r.q),
+        pool,
+        count
+      )
     }
-    picked = keepGroupsTogether(picked.slice(0, count))
   }
 
   // The module's preset applies (or the quiz's own settings, when the set is from one quiz).
@@ -297,26 +319,42 @@ export function studyOverview(db: DB, moduleId: number, now: Date = new Date()):
   let due = 0
   let mistakes = 0
   let seen = 0
+  let secure = 0
+  const byTopic = new Map<string, Record<Mastery, number>>()
   for (const q of pool) {
     const h = history.get(q.key) ?? []
     if (h.length) seen++
     if (isMistake(h)) mistakes++
     const s = scheduleFor(h, now)
     if (s && s.overdueDays >= 0) due++
+    const level = masteryOf(h, s)
+    if (level === 'secure') secure++
+    const t = q.topic?.trim().toLowerCase()
+    if (t) {
+      const m = byTopic.get(t) ?? { secure: 0, learning: 0, shaky: 0, unseen: 0 }
+      m[level]++
+      byTopic.set(t, m)
+    }
   }
   const acc = topicAccuracy(db, moduleId)
+  const accLower = new Map<string, number>()
+  for (const [t, v] of acc) if (!accLower.has(t.toLowerCase())) accLower.set(t.toLowerCase(), v)
   const declared = readModuleSettings(db, moduleId).topics
   const found = [...new Set(pool.map((q) => q.topic).filter((t): t is string => !!t))]
-  const topics = [...declared, ...found.filter((t) => !declared.some((d) => d.toLowerCase() === t.toLowerCase()))]
+  // Each topic once, whatever its capitals: the module's own spelling, or the first one found.
+  const topics = [...declared, ...found].filter((t, i, all) => all.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i)
   return {
     questions: pool.length,
     seen,
     due,
+    secure,
     mistakes,
+    untagged: pool.filter((q) => !q.topic?.trim()).length,
     topics: topics.map((t) => ({
       topic: t,
-      questions: pool.filter((q) => q.topic?.toLowerCase() === t.toLowerCase()).length,
-      percentage: acc.get(t) ?? null
+      questions: pool.filter((q) => q.topic?.trim().toLowerCase() === t.toLowerCase()).length,
+      percentage: accLower.get(t.toLowerCase()) ?? null,
+      mastery: byTopic.get(t.toLowerCase()) ?? { secure: 0, learning: 0, shaky: 0, unseen: 0 }
     })),
     sources: [...new Set(pool.map((q) => q.source).filter((s): s is string => !!s))].sort(),
     traps: [...moduleTrapTotals(db, moduleId).entries()].map(([trap, total]) => ({ trap, total })).sort((a, b) => b.total - a.total),

@@ -1,6 +1,9 @@
 import type { Preset, PresetInput } from './presets'
 import type {
   ExportFormat,
+  ExamCountdown,
+  CramRequest,
+  CramStatus,
   ModuleSettings,
   StartSetRequest,
   StudyOverview,
@@ -71,7 +74,10 @@ export interface IpcContract {
   'modules:archive': [{ id: number; archived: boolean }, void]
   'modules:delete': [{ id: number; confirmName: string }, void]
   'modules:detail': [{ id: number }, ModuleDetail]
-  'modules:settings': [{ id: number; settings: ModuleSettings }, ModuleSettings]
+  'modules:settings': [{ id: number; settings: Partial<Pick<ModuleSettings, 'preset' | 'topics'>> }, ModuleSettings]
+  'exams:upcoming': [void, ExamCountdown[]]
+  'exams:of': [{ id: number }, ExamCountdown | null]
+  'exams:set': [{ id: number; date: string | null }, ExamCountdown | null]
   'presets:list': [void, Preset[]]
   'presets:save': [{ id: string | null; preset: PresetInput }, Preset]
   'presets:delete': [{ id: string }, void]
@@ -104,6 +110,9 @@ export interface IpcContract {
   'attempts:result': [{ id: number }, AttemptResult]
   'attempts:inProgress': [void, AttemptListRow[]]
   'attempts:startSet': [StartSetRequest, AttemptSession]
+  'cram:start': [CramRequest, AttemptSession]
+  'cram:next': [{ attemptId: number }, AttemptSession]
+  'cram:status': [{ attemptId: number }, CramStatus]
 
   'stats:dashboard': [{ moduleId: number | null; range: DateRange }, Dashboard]
   'stats:study': [{ moduleId: number | null }, StudyStats]
@@ -211,6 +220,9 @@ export const CHANNELS = [
   'modules:delete',
   'modules:detail',
   'modules:settings',
+  'exams:upcoming',
+  'exams:of',
+  'exams:set',
   'presets:list',
   'presets:save',
   'presets:delete',
@@ -238,6 +250,9 @@ export const CHANNELS = [
   'attempts:result',
   'attempts:inProgress',
   'attempts:startSet',
+  'cram:start',
+  'cram:next',
+  'cram:status',
   'stats:dashboard',
   'stats:study',
   'history:list',

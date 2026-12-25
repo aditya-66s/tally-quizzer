@@ -73,16 +73,33 @@ export function normaliseModuleSettings(v: Partial<ModuleSettings>): ModuleSetti
       clean.push(x)
     }
   }
-  return { preset: parsePresetId(v.preset), topics: clean.slice(0, 100) }
+  const changedAt = typeof v.changedAt === 'string' && !Number.isNaN(Date.parse(v.changedAt)) ? v.changedAt : undefined
+  return { preset: parsePresetId(v.preset), topics: clean.slice(0, 100), examDate: isDate(v.examDate) ? v.examDate : null, ...(changedAt ? { changedAt } : {}) }
+}
+
+/** A real calendar day written YYYY-MM-DD. */
+export function isDate(v: unknown): v is string {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+  const [y, m, d] = v.split('-').map(Number)
+  const t = new Date(Date.UTC(y, m - 1, d))
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d
+}
+
+/** A time after `before` (if any) and no earlier than now, so the newest change always sorts last. */
+export function changeStamp(before: string | undefined, now: Date = new Date()): string {
+  const last = Date.parse(before ?? '')
+  return new Date(Number.isFinite(last) && last >= now.getTime() ? last + 1 : now.getTime()).toISOString()
 }
 
 export function readModuleSettings(db: DB, moduleId: number): ModuleSettings {
   return parseModuleSettings(db.prepare('SELECT settings_json FROM modules WHERE id = ?').pluck().get(moduleId) as string | null | undefined)
 }
 
-export function setModuleSettings(db: DB, moduleId: number, settings: ModuleSettings): ModuleSettings {
+/** Change some of a module's settings; the rest stay as they are. */
+export function setModuleSettings(db: DB, moduleId: number, patch: Partial<ModuleSettings>): ModuleSettings {
   if (!db.prepare('SELECT 1 FROM modules WHERE id = ?').get(moduleId)) throw new UserError('That module no longer exists.', 'NOT_FOUND')
-  const clean = normaliseModuleSettings(settings)
+  const old = readModuleSettings(db, moduleId)
+  const clean = normaliseModuleSettings({ ...old, ...patch, changedAt: changeStamp(old.changedAt) })
   db.prepare('UPDATE modules SET settings_json = ? WHERE id = ?').run(JSON.stringify(clean), moduleId)
   return clean
 }

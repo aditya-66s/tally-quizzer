@@ -9,6 +9,7 @@ import { QuestionImage, QuizAssetsProvider, RichText } from '../components/RichT
 import { Dialog, ErrorNote, Loading, Swatch, useToast } from '../components/ui'
 import { fmtClock, fmtDuration, fmtMarks, plural } from '../lib/format'
 import { go } from '../lib/router'
+import { useCramClock } from '../components/Cram'
 
 const FLUSH_EVERY = 5
 /** More than this between two ticks of the clock means the computer was asleep: not counted. */
@@ -247,6 +248,16 @@ export function TakeQuiz({ id }: { id: number }) {
     }
   }, [flush, toast])
 
+  // Cram: the session's clock runs by the wall, and says once when it's up.
+  const cramLeft = useCramClock(session?.settings.cram)
+  const cramToldRef = useRef(false)
+  useEffect(() => {
+    if (cramLeft === 0 && !cramToldRef.current && !submittedRef.current) {
+      cramToldRef.current = true
+      toast('Cram time is up. Finish this round to see how you did.', 'info')
+    }
+  }, [cramLeft, toast])
+
   // Time limit: submit automatically when the active-time budget is spent.
   const limit = session?.settings.timeLimitMinutes ? session.settings.timeLimitMinutes * 60 : null
   useEffect(() => {
@@ -335,6 +346,7 @@ export function TakeQuiz({ id }: { id: number }) {
   const writtenToMark = session.settings.aiMarking ? session.questions.filter((x) => x.type === 'written' && x.writtenAnswer.trim() && !x.feedback?.written?.marking).length : 0
   const flagged = session.questions.filter((x) => x.flagged)
   const remaining = limit !== null ? Math.max(0, limit - elapsed) : null
+  const cram = session.settings.cram
   // Blank answers: worth a warning when a guess can't cost marks; no nagging when wrong ticks do.
   const blanks = session.settings.warnUnanswered ?? null
   const pace = session.settings.showPace && session.settings.paceSeconds ? session.settings.paceSeconds : null
@@ -357,6 +369,11 @@ export function TakeQuiz({ id }: { id: number }) {
             <span className="take-sub faint">Attempt {session.projectedAttemptNumber}</span>
           )}
         </div>
+        {cram ? (
+          <span className={cramLeft === 0 ? 'take-cram is-over' : 'take-cram'} data-testid="cram-clock" title="Time left in this cram session">
+            <Icon name="bolt" size={14} /> {cramLeft === 0 ? 'Cram time is up' : `${fmtClock(cramLeft ?? 0)} left`}
+          </span>
+        ) : null}
         <span className="take-progress muted num" aria-label={`${answered} of ${total} answered`}>
           {answered} of {total} answered
         </span>

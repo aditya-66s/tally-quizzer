@@ -11,6 +11,7 @@ import { ErrorNote, Loading, Segmented, Swatch, useLoad, useToast } from '../com
 import { Bars, Donut, HBars } from '../components/Charts'
 import { band, fmtDateTime, fmtDue, fmtDuration, fmtMarks, fmtRelativeInline, plural, signed } from '../lib/format'
 import { go, href } from '../lib/router'
+import { CramPanel } from '../components/Cram'
 
 type Filter = 'all' | 'wrong' | 'flagged'
 
@@ -114,6 +115,8 @@ export function ResultsPage({ id }: { id: number }) {
           </div>
         </div>
       ) : null}
+
+      {s.cram ? <CramPanel attemptId={a.id} /> : null}
 
       <div className="result-grid">
         <section className="card result-main" aria-labelledby="result-h">

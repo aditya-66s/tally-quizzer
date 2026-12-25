@@ -1967,3 +1967,171 @@ mark.hl,
     display: none;
   }
 }
+
+/* Topic map: a tile per topic, the weakest first. */
+.topic-map {
+  margin: 22px 0 6px;
+}
+.topic-tiles {
+  list-style: none;
+  margin: 10px 0 8px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+.topic-tile {
+  width: 100%;
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  text-align: left;
+  border: 1px solid var(--rule-card);
+  border-left-width: 4px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.topic-tile:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.topic-tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.topic-tile:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.topic-tile.is-secure {
+  border-left-color: var(--mastery-secure);
+}
+.topic-tile.is-learning {
+  border-left-color: var(--mastery-learning);
+}
+.topic-tile.is-shaky {
+  border-left-color: var(--bad);
+}
+.topic-tile.is-unseen {
+  border-left-color: var(--mastery-unseen);
+}
+.topic-name {
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topic-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.topic-tile.is-shaky .topic-state {
+  color: var(--bad-text);
+  font-weight: 650;
+}
+.topic-bar {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+}
+.topic-bar > span {
+  border-radius: 3px;
+  min-width: 3px;
+}
+.study-weakest {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.input-sm {
+  height: 30px;
+  padding: 0 8px;
+  font-size: 13px;
+  width: auto;
+}
+
+/* Exam dates */
+.exam-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--rule-card);
+  border-radius: 10px;
+  background: var(--bg-quiet);
+}
+.exam-card > svg {
+  flex: none;
+  color: var(--accent-text);
+}
+.exam-card.is-near {
+  border-color: var(--flag);
+  background: var(--flag-soft);
+}
+.exam-card.is-near > svg {
+  color: var(--flag);
+}
+.exam-card .exam-what {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.exam-card .exam-what p {
+  margin: 0;
+}
+.exam-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+.exam-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule-card);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.exam-row:hover {
+  background: var(--bg-hover);
+}
+.exam-days {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  min-width: 52px;
+  padding: 6px 4px;
+  border-radius: 8px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  line-height: 1.1;
+}
+.exam-days .num {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+}
+.is-near .exam-days {
+  background: var(--flag-soft);
+  color: var(--flag);
+}
+.exam-row .exam-what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.exam-module {
+  font-weight: 650;
+}

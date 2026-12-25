@@ -251,11 +251,11 @@ describe('sets, history and export in the database', () => {
     expect(a2.review).toMatchObject({ box: 1, dueAt: new Date(Date.parse(at(2)) + DAY).toISOString() })
     expect(a2.source).toBe('2023 Q2')
 
-    // Due for review: everything answered, the most overdue first.
+    // Weakest first: nothing answered wrong last, so the lower box, then the longest since answered.
     const due = startSet(db, req(moduleId, { kind: 'review' }), Math.random, new Date(at(10)))
     const dk = attempts.getSession(db, due).questions.map((q) => db.prepare('SELECT qkey FROM questions WHERE id = ?').pluck().get(q.id))
-    // a4 (right on day 0, box 1) is the most overdue, and brings a3, its group; then b2 (day 1).
-    expect(dk.slice(0, 3)).toEqual(['a4', 'a3', 'b2'])
+    // a4 (right on day 0, box 1) comes first and brings its group in quiz order (a3, a4); then b2 (day 1).
+    expect(dk.slice(0, 3)).toEqual(['a3', 'a4', 'b2'])
     expect(new Set(dk).size).toBe(6)
 
     const o = studyOverview(db, moduleId, new Date(at(2.5)))

@@ -11,6 +11,7 @@ import { StudyNumbersSection } from '../components/StudyNumbers'
 import { Empty, ErrorNote, Loading, Score, Segmented, Swatch, Trend, useLoad, useToast } from '../components/ui'
 import { fmtDuration, fmtNumber, fmtPct, fmtRelative, fmtRelativeInline, plural } from '../lib/format'
 import { go, href } from '../lib/router'
+import { UpcomingExams } from '../components/Exams'
 
 const RANGES: { value: DateRange; label: string }[] = [
   { value: '30d', label: '30 days' },
@@ -340,6 +341,8 @@ export function Dashboard() {
           ))}
         </section>
       ) : null}
+
+      <UpcomingExams />
 
       <StudyNumbersSection moduleId={null} />
 

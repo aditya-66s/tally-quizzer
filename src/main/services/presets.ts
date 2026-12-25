@@ -2,6 +2,7 @@ import type { DB } from '../db/connection'
 import type { MarkingMode } from '../../shared/types'
 import { describePreset, PRESETS, type Preset, type PresetInput } from '../../shared/presets'
 import { UserError } from './rows'
+import { changeStamp } from './quizSettings'
 
 const MODES: MarkingMode[] = ['strict', 'partial', 'moodle', 'custom']
 
@@ -106,6 +107,7 @@ export function deletePreset(db: DB, id: string): void {
           const v = JSON.parse(r.settings_json) as Record<string, unknown>
           if (v.preset !== id) continue
           v.preset = null
+          if (table === 'modules') v.changedAt = changeStamp(typeof v.changedAt === 'string' ? v.changedAt : undefined)
           db.prepare(`UPDATE ${table} SET settings_json = ? WHERE id = ?`).run(JSON.stringify(v), r.id)
         } catch {
           /* leave it */

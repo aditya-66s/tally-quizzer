@@ -43,6 +43,8 @@ import * as attempts from './services/attempts'
 import * as analytics from './services/analytics'
 import { studyStats } from './services/stats'
 import { deletePreset, listCustomPresets, savePreset } from './services/presets'
+import { examOf, setExamDate, upcomingExams } from './services/exams'
+import * as cram from './services/cram'
 import { presetOf, setCustomPresetSource } from '../shared/presets'
 import * as materials from './services/materials'
 import * as drafts from './services/drafts'
@@ -322,10 +324,15 @@ export function registerIpc(): void {
   handle('modules:detail', z.object({ id }).strict(), (req) => analytics.moduleDetail(requireDb().db, req.id))
   handle(
     'modules:settings',
-    z.object({ id, settings: z.object({ preset: presetSchema.nullable(), topics: z.array(z.string().max(80)).max(100) }).strict() }).strict(),
+    z.object({ id, settings: z.object({ preset: presetSchema.nullable().optional(), topics: z.array(z.string().max(80)).max(100).optional() }).strict() }).strict(),
     (req) => setModuleSettings(requireDb().db, req.id, req.settings)
   )
   handle('modules:study', z.object({ id }).strict(), (req) => study.studyOverview(requireDb().db, req.id))
+
+  // ----- Exam dates -----
+  handle('exams:upcoming', null, () => upcomingExams(requireDb().db))
+  handle('exams:of', z.object({ id }).strict(), (req) => examOf(requireDb().db, req.id))
+  handle('exams:set', z.object({ id, date: z.string().max(10).nullable() }).strict(), (req) => setExamDate(requireDb().db, req.id, req.date))
 
   // ----- Presets you made -----
   handle('presets:list', null, () => listCustomPresets(requireDb().db))
@@ -606,6 +613,26 @@ export function registerIpc(): void {
       return attempts.getSession(db, attemptId)
     }
   )
+
+  // ----- Cram -----
+  handle(
+    'cram:start',
+    z.object({ moduleId: id, minutes: z.number().int().min(1).max(180), topics: z.array(z.string().max(200)).max(100), replaceInProgress: z.boolean() }).strict(),
+    async (req) => {
+      await sync.beforeQuiz()
+      const { db } = requireDb()
+      const attemptId = cram.startCram(db, req)
+      sync.noteQuizActivity()
+      return attempts.getSession(db, attemptId)
+    }
+  )
+  handle('cram:next', z.object({ attemptId: id }).strict(), (req) => {
+    const { db } = requireDb()
+    const attemptId = cram.nextCramRound(db, req.attemptId)
+    sync.noteQuizActivity()
+    return attempts.getSession(db, attemptId)
+  })
+  handle('cram:status', z.object({ attemptId: id }).strict(), (req) => cram.cramStatus(requireDb().db, req.attemptId))
 
   // ----- Analytics and history -----
   handle(

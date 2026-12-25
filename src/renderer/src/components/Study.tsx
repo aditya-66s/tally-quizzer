@@ -3,20 +3,28 @@ import { api, errorCode, errorMessage } from '../api'
 import { paceSeconds, presetName, presetOf, type PresetId } from '../../../shared/presets'
 import { PresetOptions } from '../lib/presets'
 import type { ModuleRow, SetKind, StartSetRequest, StudyOverview } from '../../../shared/types'
-import { Dialog, ErrorNote, Field, Score, Segmented, Toggle, useLoad, useToast } from './ui'
+import { Dialog, ErrorNote, Field, Segmented, Toggle, useLoad, useToast } from './ui'
 import { Icon } from './Icon'
 import { plural } from '../lib/format'
 import { go, href } from '../lib/router'
+import { TopicMap } from './TopicMap'
+import { ExamCard } from './Exams'
+import { CramDialog } from './Cram'
 
-// Studying a module: its exam preset and topics, what is due for review, mistakes to redo,
+// Studying a module: its exam preset, date and topics, its weakest questions, mistakes to redo,
 // traps that keep catching you, and practice sets drawn from all its quizzes.
+
+/** How many questions Weakest first can ask, besides all of them. */
+const WEAKEST_COUNTS = [10, 20, 40]
+/** Weakest first's usual length: the preset's question count, or 20. */
+export const weakestDefault = (preset: PresetId | null): number => presetOf(preset)?.questionCount ?? 20
 
 export function presetLabel(id: PresetId | null): string {
   return id ? `${presetName(id)} preset` : 'No preset'
 }
 
 /** Start a set; offers to start over when one is already open. */
-function useStartSet(): { start: (req: Omit<StartSetRequest, 'replaceInProgress'>, replace?: boolean) => Promise<void>; busy: boolean; error: string | null; clash: (() => void) | null } {
+export function useStartSet(): { start: (req: Omit<StartSetRequest, 'replaceInProgress'>, replace?: boolean) => Promise<void>; busy: boolean; error: string | null; clash: (() => void) | null } {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [clash, setClash] = useState<(() => void) | null>(null)
@@ -38,7 +46,7 @@ function useStartSet(): { start: (req: Omit<StartSetRequest, 'replaceInProgress'
   return { start, busy, error, clash }
 }
 
-const base = (moduleId: number, kind: SetKind): Omit<StartSetRequest, 'replaceInProgress'> => ({
+export const base = (moduleId: number, kind: SetKind): Omit<StartSetRequest, 'replaceInProgress'> => ({
   moduleId,
   quizId: null,
   kind,
@@ -56,10 +64,15 @@ export function StudySection({ module: m, onChanged }: { module: ModuleRow; onCh
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [setOpen, setSetOpen] = useState(false)
   const run = useStartSet()
+  const [weakest, setWeakest] = useState<number | null>(null)
+  const [cramOpen, setCramOpen] = useState(false)
   if (error) return <ErrorNote>{error}</ErrorNote>
   if (!data) return null
   const archived = !!m.archivedAt
   const preset = m.settings.preset
+  // A module with fewer questions than the number chosen is asked whole.
+  const chosen = weakest ?? weakestDefault(preset)
+  const weakestCount = chosen < data.questions ? chosen : 200
 
   return (
     <section className="section study" aria-labelledby="st-h" data-testid="study">
@@ -67,12 +80,18 @@ export function StudySection({ module: m, onChanged }: { module: ModuleRow; onCh
         <h2 id="st-h">Study</h2>
         <div className="section-tools">
           <span className="tag" data-testid="module-preset">{presetLabel(preset)}</span>
+          {data.questions > 0 ? (
+            <button type="button" className="btn btn-secondary btn-sm" disabled={archived} onClick={() => setCramOpen(true)} data-testid="cram">
+              <Icon name="bolt" size={15} /> Cram
+            </button>
+          ) : null}
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSettingsOpen(true)} data-testid="module-settings">
             <Icon name="settings" size={16} /> Module settings
           </button>
         </div>
       </div>
       {presetOf(preset) ? <p className="muted small study-preset">{presetOf(preset)?.summary}</p> : null}
+      <ExamCard module={m} />
 
       {data.questions === 0 ? (
         <p className="muted small">Add a quiz to this module to build practice sets from it.</p>
@@ -80,17 +99,38 @@ export function StudySection({ module: m, onChanged }: { module: ModuleRow; onCh
         <>
           <div className="study-actions">
             <div className="study-card">
-              <span className="study-num num" data-testid="due-count">{data.due}</span>
-              <span className="study-what">due for review</span>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={archived || run.busy || data.due === 0}
-                onClick={() => void run.start(base(m.id, 'review'))}
-                data-testid="start-review"
-              >
-                Review due
-              </button>
+              <span className="study-num num" data-testid="to-secure-count">{data.questions - data.secure}</span>
+              <span className="study-what">not secure yet</span>
+              <div className="study-weakest">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={archived || run.busy}
+                  onClick={() => void run.start({ ...base(m.id, 'review'), count: weakestCount })}
+                  data-testid="start-review"
+                >
+                  Weakest first
+                </button>
+                {data.questions > WEAKEST_COUNTS[0] ? (
+                  <select
+                    className="input input-sm"
+                    aria-label="How many questions"
+                    value={weakestCount}
+                    onChange={(e) => setWeakest(Number(e.target.value))}
+                    data-testid="weakest-count"
+                  >
+                    {[...new Set([...WEAKEST_COUNTS, weakestDefault(preset)])]
+                      .filter((n) => n < data.questions)
+                      .sort((a, b) => a - b)
+                      .map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    <option value={200}>All {data.questions}</option>
+                  </select>
+                ) : null}
+              </div>
             </div>
             <div className="study-card">
               <span className="study-num num" data-testid="mistake-count">{data.mistakes}</span>
@@ -126,27 +166,13 @@ export function StudySection({ module: m, onChanged }: { module: ModuleRow; onCh
             </div>
           ) : null}
           <p className="viz-note">
-            Review brings back each question you have answered: a day after a first right answer, then after 3, 7, 14, 30 and 60 days; a wrong answer brings it back at once.
+            Weakest first asks the questions you most need: ones you got wrong last time, then ones you’re still learning, then ones you
+            haven’t tried, then the ones you know best. A question is secure once you’ve got it right with a week or more between answers.
           </p>
 
+          <TopicMap study={data} moduleId={m.id} disabled={archived || run.busy} count={weakestDefault(preset)} onStart={(req) => void run.start(req)} />
+
           <div className="split">
-            <div>
-              <h3 className="h-small">Topics</h3>
-              {data.topics.length ? (
-                <ol className="rank" data-testid="study-topics">
-                  {data.topics.map((t) => (
-                    <li key={t.topic}>
-                      <span>
-                        {t.topic} <span className="faint small">{plural(t.questions, 'question')}</span>
-                      </span>
-                      <Score value={t.percentage} />
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="muted small">No topics yet. Add a topic column to your CSV, or a topic list in Module settings.</p>
-              )}
-            </div>
             <div>
               <h3 className="h-small">Traps that catch you</h3>
               {data.traps.length ? (
@@ -168,6 +194,7 @@ export function StudySection({ module: m, onChanged }: { module: ModuleRow; onCh
         </>
       )}
 
+      {cramOpen ? <CramDialog module={m} study={data} onClose={() => setCramOpen(false)} /> : null}
       {settingsOpen ? (
         <ModuleSettingsDialog
           module={m}
@@ -255,7 +282,7 @@ function ModuleSettingsDialog({ module: m, found, onClose, onSaved }: { module: 
   )
 }
 
-function Chips({ label, all, chosen, onChange, testid }: { label: string; all: string[]; chosen: string[]; onChange: (v: string[]) => void; testid: string }) {
+export function Chips({ label, all, chosen, onChange, testid }: { label: string; all: string[]; chosen: string[]; onChange: (v: string[]) => void; testid: string }) {
   if (all.length === 0) return null
   return (
     <fieldset className="chips" data-testid={testid}>

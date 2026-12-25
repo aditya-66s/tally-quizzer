@@ -66,9 +66,28 @@ export interface ModuleSettings {
   preset: PresetId | null
   /** The module's topics, in order; empty to take them from the quizzes. */
   topics: string[]
+  /** The exam's day (YYYY-MM-DD), for the countdown; null when none is set. */
+  examDate: string | null
+  /** When these settings last changed, so syncing keeps the later ones. */
+  changedAt?: string
 }
 
-export const DEFAULT_MODULE_SETTINGS: ModuleSettings = { preset: null, topics: [] }
+export const DEFAULT_MODULE_SETTINGS: ModuleSettings = { preset: null, topics: [], examDate: null }
+
+/** A module's exam: how long is left and how much is left to learn. */
+export interface ExamCountdown {
+  moduleId: number
+  moduleName: string
+  moduleColour: ModuleColour
+  date: string
+  /** Calendar days from today: 0 on the day. */
+  daysLeft: number
+  questions: number
+  /** Questions not yet secure. */
+  toGo: number
+  /** About how long practising those once would take at your usual pace, when known. */
+  seconds: number | null
+}
 
 /** A group of consecutive questions that share a stem (text, an image or a table). */
 export interface QuestionGroup {
@@ -417,6 +436,46 @@ export interface AttemptSettings {
   paceSeconds?: number | null
   /** Show the on-pace indicator. */
   showPace?: boolean
+  /** A round of a cram session. */
+  cram?: CramInfo
+}
+
+/** A cram session, as each of its rounds remembers it. */
+export interface CramInfo {
+  /** The same for every round of one session. */
+  id: string
+  round: number
+  /** Minutes chosen for the whole session. */
+  minutes: number
+  /** When the session ends, by the clock on the wall. */
+  endsAt: string
+  topics: string[]
+}
+
+export interface CramRequest {
+  moduleId: number
+  minutes: number
+  topics: string[]
+  replaceInProgress: boolean
+}
+
+/** Where a cram session stands, after any of its rounds. */
+export interface CramStatus {
+  moduleId: number
+  moduleName: string
+  cram: CramInfo
+  secondsLeft: number
+  /** Different questions asked so far. */
+  asked: number
+  /** Missed in this session, then got right. */
+  fixed: { key: string; prompt: string; topic: string | null }[]
+  /** Not right at their latest answer in this session. */
+  stillWeak: { key: string; prompt: string; topic: string | null }[]
+  rounds: { attemptId: number; right: number; questions: number }[]
+  /** Whether there is anything left to ask and time to ask it. */
+  more: boolean
+  /** A round started and not finished. */
+  inProgressAttemptId: number | null
 }
 
 export type SetKind = 'bank' | 'mistakes' | 'review'
@@ -737,9 +796,13 @@ export interface StudyOverview {
   questions: number
   seen: number
   due: number
+  /** Questions you know well: right, with a week or more between answers. */
+  secure: number
   mistakes: number
-  /** The module's topic list, then any other topics its quizzes use, with your score in each. */
-  topics: { topic: string; questions: number; percentage: number | null }[]
+  /** Questions with no topic, so not on the topic map. */
+  untagged: number
+  /** The module's topic list, then any other topics its quizzes use, with your score in each and how well its questions are known. */
+  topics: { topic: string; questions: number; percentage: number | null; mastery: { secure: number; learning: number; shaky: number; unseen: number } }[]
   sources: string[]
   /** Traps that have caught you, most first; and every trap tag the quizzes use. */
   traps: { trap: string; total: number }[]

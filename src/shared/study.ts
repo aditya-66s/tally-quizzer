@@ -6,6 +6,8 @@ import type { QuestionHistoryEntry, ReviewSchedule } from './types'
 /** Days to wait in each Leitner box: a wrong answer goes back to box 0, a right one moves up. */
 export const BOX_DAYS = [0, 1, 3, 7, 14, 30, 60] as const
 const DAY = 86_400_000
+/** From this box up (a week between answers) a question counts as secure. */
+export const SECURE_BOX = BOX_DAYS.indexOf(7)
 
 /**
  * Replay a question's answers, oldest first. Right: up a box. Partly right: down one. Wrong (or
@@ -47,6 +49,51 @@ export function dueForReview<T extends ReviewCandidate>(items: readonly T[]): T[
   return items
     .filter((i) => i.schedule !== null && i.schedule.overdueDays >= 0)
     .sort((a, b) => b.schedule!.overdueDays - a.schedule!.overdueDays || a.schedule!.box - b.schedule!.box || (a.key < b.key ? -1 : 1))
+}
+
+export type Mastery = 'secure' | 'learning' | 'shaky' | 'unseen'
+
+/**
+ * How well a question is known: never answered; shaky (the latest answer wrong or part right);
+ * secure (right, a week or more between answers); learning (right, but not yet that far apart).
+ */
+export function masteryOf(history: readonly QuestionHistoryEntry[], schedule: ReviewSchedule | null): Mastery {
+  if (!history.length) return 'unseen'
+  if (!history[history.length - 1].isCorrect) return 'shaky'
+  return (schedule?.box ?? 0) >= SECURE_BOX ? 'secure' : 'learning'
+}
+
+export interface WeakCandidate {
+  history: readonly QuestionHistoryEntry[]
+  schedule: ReviewSchedule | null
+}
+
+/**
+ * Every question, the ones you most need to practise first. Nothing is held back, so it works
+ * however recently you studied:
+ * 1. answered but not secure: a wrong latest answer first, then the lower box, then the longest
+ *    since it was answered;
+ * 2. never answered, in quiz order;
+ * 3. secure (a week or more between answers), the most overdue first.
+ */
+export function weakestFirst<T extends WeakCandidate>(items: readonly T[]): T[] {
+  const tier = (i: T): number => (!i.schedule ? 1 : i.schedule.box >= SECURE_BOX ? 2 : 0)
+  return items
+    .map((item, order) => ({ item, order }))
+    .sort((x, y) => {
+      const a = x.item
+      const b = y.item
+      if (tier(a) !== tier(b)) return tier(a) - tier(b)
+      if (!a.schedule || !b.schedule) return x.order - y.order
+      if (tier(a) === 0) {
+        const wa = isMistake(a.history) ? 0 : 1
+        const wb = isMistake(b.history) ? 0 : 1
+        if (wa !== wb) return wa - wb
+        if (a.schedule.box !== b.schedule.box) return a.schedule.box - b.schedule.box
+      }
+      return a.schedule.lastAt < b.schedule.lastAt ? -1 : a.schedule.lastAt > b.schedule.lastAt ? 1 : x.order - y.order
+    })
+    .map((x) => x.item)
 }
 
 export interface BankQuestion {

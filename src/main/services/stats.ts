@@ -1,6 +1,6 @@
 import type { DB } from '../db/connection'
 import { percentage } from '../marking'
-import { BOX_DAYS, scheduleFor } from '../../shared/study'
+import { masteryOf, scheduleFor } from '../../shared/study'
 import type { ModuleColour, ModuleStudyRow, QuestionHistoryEntry, Rate, StudyNumbers, StudyStats } from '../../shared/types'
 import { candidates, historyByKey } from './study'
 
@@ -11,7 +11,6 @@ const DAY = 86_400_000
 /** A right answer counts as kept when it is still right this long after. */
 const KEPT_AFTER_DAYS = 7
 /** In review box 3 or above, the next review is a week or more away. */
-const SECURE_BOX = BOX_DAYS.indexOf(7)
 
 const r1 = (n: number): number => Math.round(n * 10) / 10
 
@@ -72,9 +71,7 @@ function questionNumbers(db: DB, moduleId: number, now: Date) {
     if (topic) topicsSeen.add(topic)
     const s = scheduleFor(h, now)
     if (s && s.overdueDays >= 0) due++
-    if (!h[h.length - 1].isCorrect) mastery.shaky++
-    else if ((s?.box ?? 0) >= SECURE_BOX) mastery.secure++
-    else mastery.learning++
+    mastery[masteryOf(h, s)]++
   }
   return {
     pool: pool.length,

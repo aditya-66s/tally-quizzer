@@ -4545,3 +4545,69 @@
   border-radius: 8px;
   background: var(--bg-quiet);
 }
+
+/* Cram */
+.take-cram {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 620;
+  padding: 2px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  color: var(--accent-text);
+  background: var(--accent-tint);
+}
+.take-cram.is-over {
+  color: var(--flag);
+  background: var(--flag-soft);
+}
+.cram-panel {
+  margin-bottom: 20px;
+  display: grid;
+  gap: 12px;
+  border-color: var(--accent-soft);
+}
+.cram-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cram-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.cram-head h2 svg {
+  color: var(--accent-text);
+}
+.cram-clock {
+  font-family: var(--font-mono);
+  font-weight: 650;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.cram-clock.is-over {
+  background: var(--flag-soft);
+  color: var(--flag);
+}
+.cram-panel > p {
+  margin: 0;
+}
+.cram-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+.cram-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}

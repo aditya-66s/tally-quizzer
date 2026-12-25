@@ -109,6 +109,18 @@ export function mergeInto(local: DB, other: DB): MergeReport {
       if (id === undefined) {
         id = insert(local, 'modules', m)
         report.modules++
+      } else {
+        // Its settings (preset, topics, exam date): whichever were changed last.
+        const stamp = (raw: unknown): string => {
+          try {
+            const v = JSON.parse(String(raw ?? '{}')) as { changedAt?: unknown }
+            return typeof v.changedAt === 'string' ? v.changedAt : ''
+          } catch {
+            return ''
+          }
+        }
+        const mine = local.prepare('SELECT settings_json FROM modules WHERE id = ?').pluck().get(id)
+        if (stamp(m.settings_json) > stamp(mine)) local.prepare('UPDATE modules SET settings_json = ? WHERE id = ?').run(m.settings_json, id)
       }
       moduleMap.set(m.id, id)
     }

@@ -188,7 +188,7 @@ describe('importing under a preset', () => {
   it('the module preset checks the file and sets the quiz up for the exam', () => {
     const moduleId = setup()
     setModuleSettings(db, moduleId, { preset: 'CS1', topics: ['Recursion'] })
-    expect(readModuleSettings(db, moduleId)).toEqual({ preset: 'CS1', topics: ['Recursion'] })
+    expect(readModuleSettings(db, moduleId)).toMatchObject({ preset: 'CS1', topics: ['Recursion'], examDate: null })
     const bad = previewImport(db, moduleId, 'cs1.csv', cs1(cs1Row('Q', 'All of these')))
     expect(bad.preset).toBe('CS1')
     expect(bad.ok).toBe(false)

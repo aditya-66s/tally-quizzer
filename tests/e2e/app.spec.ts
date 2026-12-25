@@ -832,11 +832,32 @@ test.describe('packaged app', () => {
     expect(exported).toContain('question_id')
     expect(exported).toMatch(/cs1-s-01,1,Expressions,integer division,Sample paper Q1,single,B,B,4,4,yes/)
 
-    // The module: four mistakes, four due now (wrong answers come back at once).
+    // The module: four mistakes, none secure yet; the topic map puts the shaky topics first.
     await r.page.locator('.crumbs').getByRole('link', { name: 'CS1', exact: true }).click()
     await expect(r.page.getByTestId('mistake-count')).toHaveText('4')
-    await expect(r.page.getByTestId('due-count')).toHaveText('4')
+    await expect(r.page.getByTestId('to-secure-count')).toHaveText('5')
     await expect(r.page.getByTestId('study-traps')).toContainText('off-by-one')
+    await expect(r.page.getByTestId('topic-tile').first()).toHaveAttribute('data-state', 'shaky')
+    await expect(r.page.getByTestId('topic-tile').filter({ hasText: 'Expressions' })).toHaveAttribute('data-state', 'learning')
+
+    // Weakest first: every question, the four wrong ones before the one right one.
+    await r.page.getByTestId('start-review').click()
+    await onQuestion(r.page, 1)
+    await expect(r.page.locator('.question-n')).toHaveText('Question 1 of 5')
+    await expect(r.page.locator('.take-quiz')).toContainText('Weakest first')
+    await expect(r.page.locator('.question-prompt')).not.toContainText('7 // 2')
+    await r.page.getByRole('button', { name: 'Exit quiz' }).click()
+    await r.page.getByRole('button', { name: 'Discard attempt' }).click()
+    await expect(r.page.getByTestId('study')).toBeVisible()
+
+    // An exam date: a countdown on the module and on the dashboard.
+    await r.page.getByTestId('set-exam').click()
+    const soon = new Date(Date.now() + 10 * 86_400_000)
+    const ymd = `${soon.getFullYear()}-${String(soon.getMonth() + 1).padStart(2, '0')}-${String(soon.getDate()).padStart(2, '0')}`
+    await r.page.locator('#exam-date').fill(ymd)
+    await r.page.getByTestId('save-exam').click()
+    await expect(r.page.getByTestId('exam-when')).toHaveText('In 10 days')
+    await expect(r.page.getByTestId('exam-to-go')).toContainText('5 of 5 questions not secure yet')
     await shot('r3-04-module')
     await r.page.getByTestId('start-mistakes').click()
     await onQuestion(r.page, 1)
@@ -856,6 +877,10 @@ test.describe('packaged app', () => {
     await r.page.getByRole('button', { name: 'Exit quiz' }).click()
     await r.page.getByRole('button', { name: 'Discard attempt' }).click()
 
+    await nav(r.page, 'Dashboard').click()
+    await expect(r.page.getByTestId('exam-row')).toContainText('CS1')
+    await expect(r.page.getByTestId('exam-row')).toContainText('10')
+
     // Every answer from History, as JSON.
     await nav(r.page, 'History').click()
     const answersJson = path.join(env.root, 'answers.json')
@@ -865,6 +890,31 @@ test.describe('packaged app', () => {
     const json = JSON.parse(fs.readFileSync(answersJson, 'utf8')) as { answers: { question_id: string; my_answer: string; correct_answer: string; traps: string[] }[] }
     expect(json.answers.map((a) => a.question_id)).toEqual(['cs1-s-01', 'cs1-s-02', 'cs1-s-03', 'cs1-s-04', 'cs1-s-05'])
     expect(json.answers[3]).toMatchObject({ my_answer: '', correct_answer: 'E', traps: ['off-by-one', 'None vs None of the other answers'] })
+
+    await r.page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'CS1', exact: true }).click()
+
+    // Cram: a timed round, the session's clock in the bar, and the session after the round.
+    await r.page.getByTestId('cram').click()
+    await r.page.getByRole('radio', { name: '10 min' }).click()
+    await r.page.getByTestId('start-cram').click()
+    await onQuestion(r.page, 1)
+    await expect(r.page.locator('.take-quiz')).toContainText('Cram, round 1')
+    await expect(r.page.getByTestId('cram-clock')).toContainText(/(10:00|9:5\d|09:5\d) left/)
+    // Skip all five unanswered: answers are checked one by one here, so move on with the arrow key.
+    for (let i = 0; i < 5; i++) await r.page.keyboard.press('ArrowRight')
+    await r.page.getByTestId('submit').click()
+    const anyway = r.page.getByTestId('submit-anyway')
+    if (await anyway.isVisible().catch(() => false)) await anyway.click()
+    await expect(r.page.getByTestId('cram-panel')).toBeVisible()
+    await expect(r.page.getByTestId('cram-summary')).toContainText('1 round · 0 of 5 answers right · 5 questions asked')
+    await expect(r.page.getByTestId('cram-weak').locator('li')).toHaveCount(5)
+    await shot('r3-06-cram')
+    await r.page.getByTestId('cram-next').click()
+    await onQuestion(r.page, 1)
+    await expect(r.page.locator('.take-quiz')).toContainText('Cram, round 2')
+    await r.page.getByRole('button', { name: 'Exit quiz' }).click()
+    await r.page.getByRole('button', { name: 'Discard attempt' }).click()
+    await expect(r.page.getByTestId('study')).toBeVisible()
     expect(r.consoleErrors).toEqual([])
     expect(await blockedRequests(r.app)).toEqual([])
     await close(r)
