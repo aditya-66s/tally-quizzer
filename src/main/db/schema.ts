@@ -23,7 +23,7 @@ const SYNCED_TABLES_V6 = [
 ] as const
 
 /** Every table whose contents sync. Settings stay on each computer. */
-export const SYNCED_TABLES = [...SYNCED_TABLES_V6, 'quiz_assets'] as const
+export const SYNCED_TABLES = [...SYNCED_TABLES_V6, 'quiz_assets', 'presets'] as const
 
 /** SQL for the triggers that tell sync a table has changed. */
 function clockTriggers(table: string): string {
@@ -35,6 +35,23 @@ function clockTriggers(table: string): string {
         END;`
     )
     .join('\n')
+}
+
+/**
+ * SQL that makes a new table sync like the others: a uid for every row, a tombstone when one is
+ * deleted, and the change counter. The table needs a `uid TEXT` column.
+ */
+function syncedTable(t: string): string {
+  return `
+    CREATE UNIQUE INDEX ${t}_uid ON ${t}(uid);
+    CREATE TRIGGER ${t}_uid AFTER INSERT ON ${t} WHEN NEW.uid IS NULL BEGIN
+      UPDATE ${t} SET uid = lower(hex(randomblob(16))) WHERE id = NEW.id;
+    END;
+    CREATE TRIGGER ${t}_tombstone AFTER DELETE ON ${t} WHEN OLD.uid IS NOT NULL BEGIN
+      INSERT OR IGNORE INTO sync_tombstones (uid, kind, deleted_at)
+        VALUES (OLD.uid, '${t}', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+    END;
+    ${clockTriggers(t)}`
 }
 
 /**
@@ -395,6 +412,20 @@ export const MIGRATIONS: ((db: Database.Database) => void)[] = [
     db.exec(`
       ALTER TABLE quiz_drafts ADD COLUMN assets_json TEXT NOT NULL DEFAULT '{}';
       ALTER TABLE quiz_drafts ADD COLUMN preset TEXT;
+    `)
+  },
+  // 11: presets you make yourself, kept with your data (so they sync) for any module or quiz.
+  (db) => {
+    db.exec(`
+      CREATE TABLE presets (
+        id INTEGER PRIMARY KEY,
+        uid TEXT,
+        name TEXT NOT NULL,
+        settings_json TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      ${syncedTable('presets')}
     `)
   }
 ]

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { paceStatus } from '../../../shared/presets'
+import { paceStatus, presetName } from '../../../shared/presets'
 import type { AttemptSession, MatchAnswer, QuestionFeedback, SessionQuestion } from '../../../shared/types'
 import { api, errorCode, errorMessage } from '../api'
 import { Icon } from '../components/Icon'
@@ -717,7 +717,7 @@ export function TakeQuiz({ id }: { id: number }) {
       >
         <p>
           {unanswered.length === 1 ? 'Question' : 'Questions'} {unanswered.map((x) => session.questions.indexOf(x) + 1).join(', ')}{' '}
-          {unanswered.length === 1 ? 'has' : 'have'} no answer. {session.settings.preset ? `${session.settings.preset} has` : 'This quiz has'} no penalty for a wrong
+          {unanswered.length === 1 ? 'has' : 'have'} no answer. {session.settings.preset ? `${presetName(session.settings.preset)} has` : 'This quiz has'} no penalty for a wrong
           answer, so a blank scores the same as a wrong guess: pick the likeliest option before you submit.
         </p>
       </Dialog>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { presetName } from '../../../shared/presets'
 import type { AiStatus, AttemptResult, ReviewQuestion } from '../../../shared/types'
 import { MarkEditor, MarkingTable } from '../components/Marking'
 import { MarkWithClaude } from '../components/Claude'
@@ -514,7 +515,7 @@ function PaceReport({ data }: { data: AttemptResult }) {
       </div>
       <p className="muted small">
         Target {fmtDuration(p.targetSeconds)} a question
-        {p.preset ? `, as in the ${p.preset} exam` : ', the time limit spread over the questions'}.
+        {p.preset ? `, as in the ${presetName(p.preset)} exam` : ', the time limit spread over the questions'}.
       </p>
       <dl className="stat-strip time-strip">
         <div>

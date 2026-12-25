@@ -1,6 +1,6 @@
 import type { DB } from '../db/connection'
 import { nowIso } from '../db/connection'
-import { paceSeconds, PRESETS } from '../../shared/presets'
+import { paceSeconds, presetOf } from '../../shared/presets'
 import { dueForReview, isMistake, matchesFilter, sampleBank, scheduleFor, topicWeight, type BankQuestion } from '../../shared/study'
 import type {
   AttemptPace,
@@ -207,7 +207,7 @@ export function startSet(db: DB, req: StartSetRequest, random: () => number = Ma
   // The module's preset applies (or the quiz's own settings, when the set is from one quiz).
   const quizSettings = req.quizId !== null ? readQuizSettings(db, req.quizId) : null
   const presetId = quizSettings?.preset ?? readModuleSettings(db, req.moduleId).preset
-  const preset = presetId ? PRESETS[presetId] : null
+  const preset = presetOf(presetId)
   const marking: MarkingMode = quizSettings?.scoring ?? preset?.scoring ?? 'strict'
   const pace = paceSeconds(preset?.timeLimitMinutes ?? null, picked.length, presetId)
   const limit = !req.practice && pace ? Math.max(1, Math.ceil((pace * picked.length) / 60)) : null

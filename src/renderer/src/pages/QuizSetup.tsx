@@ -9,7 +9,8 @@ import { Icon } from '../components/Icon'
 import { Dialog, Empty, ErrorNote, Field, Loading, Score, Segmented, Swatch, Toggle, useLoad, useToast } from '../components/ui'
 import { fmtDate, fmtDuration, fmtMarks, plural } from '../lib/format'
 import { go, href } from '../lib/router'
-import { attemptPace, PRESETS, PRESET_IDS, paceSeconds, type PresetId } from '../../../shared/presets'
+import { attemptPace, paceSeconds, presetOf, type PresetId, presetName } from '../../../shared/presets'
+import { PresetOptions } from '../lib/presets'
 
 const MODES: MarkingMode[] = ['strict', 'moodle', 'custom', 'partial']
 const MODE_OPTIONS = MODES.map((m) => ({ value: m, label: SCORING_LABEL[m] }))
@@ -98,7 +99,7 @@ export function QuizSetup({ id }: { id: number }) {
             <a href={href({ name: 'module', id: data.module.id })}>{data.module.name}</a>
             <span className="faint num">v{v.versionNo}</span>
             {archived ? <span className="tag">Archived</span> : null}
-            {q.settings.preset ? <span className="tag" data-testid="quiz-preset">{q.settings.preset}</span> : null}
+            {q.settings.preset ? <span className="tag" data-testid="quiz-preset">{presetName(q.settings.preset)}</span> : null}
           </p>
           <h1 className="page-title">{q.title}</h1>
         </div>
@@ -352,8 +353,9 @@ export function QuizSetup({ id }: { id: number }) {
                 label="Show whether I'm on pace"
                 description={(() => {
                   const target = attemptPace(limit, data.version.questionCount, q.settings.preset) ?? 0
-                  const exam = q.settings.preset ? paceSeconds(PRESETS[q.settings.preset].timeLimitMinutes, data.version.questionCount, q.settings.preset) : null
-                  return `Target ${fmtDuration(target)} a question${exam !== null && target === exam ? `, as in ${q.settings.preset}` : `, to finish in ${limit} minutes`}.`
+                  const qp = presetOf(q.settings.preset)
+                  const exam = qp ? paceSeconds(qp.timeLimitMinutes, data.version.questionCount, qp.id) : null
+                  return `Target ${fmtDuration(target)} a question${exam !== null && target === exam ? `, as in ${qp?.name ?? ''}` : `, to finish in ${limit} minutes`}.`
                 })()}
               />
             ) : null}
@@ -533,25 +535,21 @@ function QuizSettingsDialog({
       }
     >
       <p className="muted small">New attempts start with these. You can still change them for one attempt.</p>
-      <Field label="Exam preset" htmlFor="qs-preset" hint={draft.preset ? PRESETS[draft.preset].summary : 'Choosing one sets the scoring, time limit and unanswered warning to match the exam.'}>
+      <Field label="Exam preset" htmlFor="qs-preset" hint={presetOf(draft.preset)?.summary ?? 'Choosing one sets the scoring, time limit and unanswered warning to match the exam.'}>
         <select
           id="qs-preset"
           className="input"
           value={draft.preset ?? ''}
           onChange={(e) => {
             const id = (e.target.value || null) as PresetId | null
-            if (!id) return setDraft({ ...draft, preset: null })
-            const p = PRESETS[id]
+            const p = presetOf(id)
+            if (!id || !p) return setDraft({ ...draft, preset: null })
             setLimit(p.timeLimitMinutes)
             setDraft({ ...draft, preset: id, scoring: p.scoring, timeLimitMinutes: p.timeLimitMinutes, warnUnanswered: p.warnUnanswered })
           }}
         >
           <option value="">None</option>
-          {PRESET_IDS.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
+          <PresetOptions />
         </select>
       </Field>
       <Field label="Scoring" hint={SCORING_HINT[scoring]} htmlFor="qs-scoring">

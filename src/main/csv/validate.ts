@@ -16,7 +16,7 @@ import {
 } from '../../shared/types'
 import { parseCsv } from './parse'
 import { cleanKey, contentKey, KEY_MAX } from './qkey'
-import { isLastOption, PRESETS, type PresetId } from '../../shared/presets'
+import { isLastOption, presetOf, type PresetId } from '../../shared/presets'
 
 export const REQUIRED_COLUMNS = ['question', 'type', 'correct'] as const
 export const OPTIONAL_COLUMNS = [
@@ -901,7 +901,8 @@ function presetChecks(
   add: (i: CsvIssue) => void,
   warn: (i: CsvIssue) => void
 ): void {
-  const p = PRESETS[id]
+  const p = presetOf(id)
+  if (!p) return
   const choice = (q: ParsedQuestion): boolean => q.type === 'single' || q.type === 'multi'
   for (const q of questions) {
     const row = q.row

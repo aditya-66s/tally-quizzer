@@ -1,7 +1,7 @@
 import type { DB } from '../db/connection'
 import { UserError } from './rows'
 import { DEFAULT_MODULE_SETTINGS, DEFAULT_QUIZ_SETTINGS, type MarkingMode, type ModuleSettings, type QuizSettings } from '../../shared/types'
-import { parsePresetId, PRESETS, type PresetId } from '../../shared/presets'
+import { parsePresetId, presetOf, type PresetId } from '../../shared/presets'
 
 /** A quiz's default settings, filled in with the defaults for anything it does not set. */
 export function readQuizSettings(db: DB, quizId: number): QuizSettings {
@@ -38,8 +38,8 @@ export function normaliseQuizSettings(s: Partial<QuizSettings>): QuizSettings {
  * sets its scoring, time limit and unanswered warning; the rest stay as they were.
  */
 export function applyPreset(base: Partial<QuizSettings>, preset: PresetId | null, explicit: Partial<QuizSettings> = {}): Partial<QuizSettings> {
-  if (!preset) return { ...base, ...explicit }
-  const p = PRESETS[preset]
+  const p = presetOf(preset)
+  if (!preset || !p) return { ...base, ...explicit }
   return {
     ...base,
     preset,

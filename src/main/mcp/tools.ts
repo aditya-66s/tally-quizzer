@@ -13,7 +13,8 @@ import { generatedToCsv } from '../ai/generate'
 import { MAX_SVG_BYTES, MAX_SVG_IMAGES, svgAssets } from '../csv/svg'
 import { MAX_CSV_BYTES } from '../../shared/api'
 import type { CsvIssue } from '../../shared/types'
-import type { PresetId } from '../../shared/presets'
+import { allPresets, parsePresetId, presetName, setCustomPresetSource, withCustomPresetRules } from '../../shared/presets'
+import { listCustomPresets } from '../services/presets'
 import { readPermissions } from './permissions'
 import { QUIZ_CSV_GUIDE } from './guides'
 
@@ -181,7 +182,7 @@ export const TOOLS: ToolDef[] = [
         last_studied: m.lastStudied,
         materials: db.prepare('SELECT COUNT(*) FROM materials WHERE module_id = ?').pluck().get(m.id),
         drafts_waiting: drafts.filter((d) => d.moduleId === m.id).length,
-        exam: readModuleSettings(db, m.id).preset,
+        exam: presetName(readModuleSettings(db, m.id).preset) || null,
         archived: m.archivedAt !== null
       }))
     }
@@ -492,7 +493,7 @@ export const TOOLS: ToolDef[] = [
     input: z.object({}),
     needs: null,
     readOnly: true,
-    run: () => QUIZ_CSV_GUIDE
+    run: () => withCustomPresetRules(QUIZ_CSV_GUIDE)
   },
   {
     name: 'create_quiz_from_csv',
@@ -514,9 +515,10 @@ export const TOOLS: ToolDef[] = [
         .optional()
         .describe('Every picture the CSV refers to by path, drawn as SVG.'),
       exam: z
-        .enum(['FC1', 'CS1', 'ELA'])
+        .string()
+        .max(80)
         .optional()
-        .describe("The exam the quiz is set up like. Leave it out to use the module's exam (see list_modules), if it has one."),
+        .describe("The exam preset the quiz is set up like: FC1, CS1, ELA or the name of one the student made. Leave it out to use the module's exam (see list_modules), if it has one."),
       source_material_ids: z.array(z.number().int().positive()).max(30).optional().describe('Ids of the module materials the questions were written from.'),
       note: z.string().max(500).optional().describe('A short note for the student, e.g. what the quiz covers.')
     }),
@@ -526,7 +528,10 @@ export const TOOLS: ToolDef[] = [
       const m = resolveModule(db, a.module)
       const images = (a.images as { path: string; svg: string }[] | undefined) ?? []
       const { assets, problems } = svgAssets(images)
-      const exam = (a.exam as PresetId | undefined) ?? null
+      const exam = a.exam === undefined ? null : parsePresetId(a.exam)
+      if (a.exam !== undefined && !exam) {
+        throw new ToolError(`"${String(a.exam)}" is not an exam preset Tally knows. Use one of ${allPresets().map((p) => p.name).join(', ')}, or leave exam out.`)
+      }
       const csv = String(a.csv)
       const v = validateDraft(db, m.id, csv, assets, exam)
       const issue = (e: CsvIssue): string => `${e.row ? `CSV row ${e.row}` : 'The CSV'}${e.column ? ` (${e.column})` : ''}: ${e.message} ${e.fix}`.trim()
@@ -555,7 +560,7 @@ export const TOOLS: ToolDef[] = [
         title: d.title,
         questions: d.questionCount,
         pictures: d.imageCount,
-        exam: exam ?? readModuleSettings(db, m.id).preset,
+        exam: presetName(exam ?? readModuleSettings(db, m.id).preset) || null,
         ...(v.warnings.length ? { warnings: v.warnings.slice(0, 10).map(issue) } : {}),
         ...(unused.length ? { unused_images: unused } : {}),
         next_step: `Tell the student the draft is waiting in ${m.name} in Tally, where they can review and add it.`
@@ -695,6 +700,8 @@ export const TOOLS: ToolDef[] = [
 export async function callTool(ctx: ToolContext, name: string, rawArgs: unknown): Promise<{ text: string; isError: boolean }> {
   const tool = TOOLS.find((t) => t.name === name)
   if (!tool) return { text: `Unknown tool "${name}".`, isError: true }
+  // Presets the student made are in the same data.
+  setCustomPresetSource(() => listCustomPresets(ctx.db))
   if (tool.needs && !readPermissions(ctx.db)[tool.needs]) {
     return {
       text: `The student has turned off "${PERMISSION_NAMES[tool.needs]}" for Claude. They can turn it on in Tally: Settings, Connect to Claude.`,

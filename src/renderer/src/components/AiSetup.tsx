@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { AiModel, AiStatus } from '../../../shared/types'
 import { CHOICE_PROMPT, FULL_PROMPT, WRITTEN_PROMPT } from '../../../shared/prompts'
+import { promptWithPresets } from '../../../shared/presets'
 import { api, errorMessage } from '../api'
 import { Icon } from './Icon'
 import { ErrorNote, Segmented, Toggle, useToast } from './ui'
@@ -299,7 +300,7 @@ export function ChatGuides() {
   const [kind, setKind] = useState<'choice' | 'written' | 'full'>('choice')
   const [copied, setCopied] = useState(false)
   const g = GUIDES[platform]
-  const prompt = kind === 'choice' ? CHOICE_PROMPT : kind === 'written' ? WRITTEN_PROMPT : FULL_PROMPT
+  const prompt = kind === 'choice' ? CHOICE_PROMPT : kind === 'written' ? WRITTEN_PROMPT : promptWithPresets(FULL_PROMPT)
   const copy = async (): Promise<void> => {
     await api('help:copy', { text: prompt })
     setCopied(true)

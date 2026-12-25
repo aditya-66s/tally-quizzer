@@ -20,6 +20,7 @@ export interface MergeReport {
   updatedAttempts: number
   materials: number
   drafts: number
+  presets: number
   deleted: number
 }
 
@@ -79,6 +80,7 @@ export function mergeInto(local: DB, other: DB): MergeReport {
     updatedAttempts: 0,
     materials: 0,
     drafts: 0,
+    presets: 0,
     deleted: 0
   }
 
@@ -218,6 +220,24 @@ export function mergeInto(local: DB, other: DB): MergeReport {
         material_ids_json: JSON.stringify(ids)
       })
       report.drafts++
+    }
+
+    // 6b. Presets you made: by uid, keeping whichever copy was changed last. A different preset
+    // with the same name as one here gets a number after its name.
+    for (const p of all(other, 'SELECT * FROM presets')) {
+      if (!alive(p)) continue
+      const mine = local.prepare('SELECT * FROM presets WHERE uid = ?').get(p.uid) as Row | undefined
+      if (mine) {
+        if (String(p.updated_at) > String(mine.updated_at)) {
+          const clash = local.prepare('SELECT 1 FROM presets WHERE name = ? COLLATE NOCASE AND uid != ?').get(p.name, p.uid)
+          update(local, 'presets', mine.id, p, clash ? { name: mine.name } : {})
+        }
+        continue
+      }
+      let name = String(p.name)
+      for (let n = 2; local.prepare('SELECT 1 FROM presets WHERE name = ? COLLATE NOCASE').get(name); n++) name = `${p.name} (${n})`
+      insert(local, 'presets', p, { name })
+      report.presets++
     }
 
     // 7. Attempts and their responses.

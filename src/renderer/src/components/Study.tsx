@@ -1,17 +1,18 @@
 import { useState } from 'react'
 import { api, errorCode, errorMessage } from '../api'
-import { PRESETS, PRESET_IDS, type PresetId } from '../../../shared/presets'
+import { paceSeconds, presetName, presetOf, type PresetId } from '../../../shared/presets'
+import { PresetOptions } from '../lib/presets'
 import type { ModuleRow, SetKind, StartSetRequest, StudyOverview } from '../../../shared/types'
 import { Dialog, ErrorNote, Field, Score, Segmented, Toggle, useLoad, useToast } from './ui'
 import { Icon } from './Icon'
 import { plural } from '../lib/format'
-import { go } from '../lib/router'
+import { go, href } from '../lib/router'
 
 // Studying a module: its exam preset and topics, what is due for review, mistakes to redo,
 // traps that keep catching you, and practice sets drawn from all its quizzes.
 
 export function presetLabel(id: PresetId | null): string {
-  return id ? `${id} preset` : 'No preset'
+  return id ? `${presetName(id)} preset` : 'No preset'
 }
 
 /** Start a set; offers to start over when one is already open. */
@@ -71,7 +72,7 @@ export function StudySection({ module: m, onChanged }: { module: ModuleRow; onCh
           </button>
         </div>
       </div>
-      {preset ? <p className="muted small study-preset">{PRESETS[preset].summary}</p> : null}
+      {presetOf(preset) ? <p className="muted small study-preset">{presetOf(preset)?.summary}</p> : null}
 
       {data.questions === 0 ? (
         <p className="muted small">Add a quiz to this module to build practice sets from it.</p>
@@ -230,14 +231,13 @@ function ModuleSettingsDialog({ module: m, found, onClose, onSaved }: { module: 
       >
         <select id="ms-preset" className="select" value={preset} onChange={(e) => setPreset(e.target.value as PresetId | '')}>
           <option value="">None</option>
-          {PRESET_IDS.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
+          <PresetOptions />
         </select>
       </Field>
-      {preset ? <p className="muted small">{PRESETS[preset].summary}</p> : null}
+      {presetOf(preset) ? <p className="muted small">{presetOf(preset)?.summary}</p> : null}
+      <p className="faint small">
+        Make your own in <a href={href({ name: 'settings', section: 'presets' })}>Settings → Exam presets</a>.
+      </p>
       <Field
         label="Topics"
         htmlFor="ms-topics"
@@ -274,7 +274,7 @@ function Chips({ label, all, chosen, onChange, testid }: { label: string; all: s
 }
 
 function GenerateSetDialog({ module: m, study, onClose }: { module: ModuleRow; study: StudyOverview; onClose: () => void }) {
-  const preset = m.settings.preset ? PRESETS[m.settings.preset] : null
+  const preset = presetOf(m.settings.preset)
   const [count, setCount] = useState(Math.min(study.questions, preset?.questionCount ?? 10))
   const [topics, setTopics] = useState<string[]>([])
   const [sources, setSources] = useState<string[]>([])
@@ -283,7 +283,8 @@ function GenerateSetDialog({ module: m, study, onClose }: { module: ModuleRow; s
   const [mode, setMode] = useState<'exam' | 'practice'>('exam')
   const [showPace, setShowPace] = useState(false)
   const run = useStartSet()
-  const pace = preset ? Math.round(((preset.timeLimitMinutes * 60) / (preset.questionCount ?? Math.max(1, count))) / 6) / 10 : null
+  const paceSecs = preset ? paceSeconds(preset.timeLimitMinutes, Math.max(1, count), preset.id) : null
+  const pace = paceSecs !== null ? Math.round(paceSecs / 6) / 10 : null
   return (
     <Dialog
       open

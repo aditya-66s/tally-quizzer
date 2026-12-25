@@ -1,4 +1,4 @@
-import { parsePresetId, PRESET_IDS, type PresetId } from '../../shared/presets'
+import { allPresets, parsePresetId, type PresetId } from '../../shared/presets'
 import { parseScoringWord, type CsvIssue, type QuizSettings } from '../../shared/types'
 
 // A quiz's settings can sit in a small JSON file next to its CSV (or in the same .zip), named
@@ -70,7 +70,7 @@ export function parseSettingsFile(text: string, name: string): FileSettings {
     switch (key) {
       case 'preset':
         preset = v === null || v === '' ? null : parsePresetId(v)
-        if (v !== null && v !== '' && !preset) issue(k, `"${String(v)}" is not a preset Tally knows.`, `Use one of ${PRESET_IDS.join(', ')}, or leave "preset" out.`)
+        if (v !== null && v !== '' && !preset) issue(k, `"${String(v)}" is not a preset Tally knows.`, `Use one of ${allPresets().map((p) => p.name).join(', ')}, or leave "preset" out.`)
         break
       case 'scoring': {
         const m = typeof v === 'string' ? parseScoringWord(v) : null

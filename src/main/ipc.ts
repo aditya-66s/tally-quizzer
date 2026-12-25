@@ -42,6 +42,8 @@ import { answerRows, formatAnswers, historyAttemptIds } from './services/exportD
 import * as attempts from './services/attempts'
 import * as analytics from './services/analytics'
 import { studyStats } from './services/stats'
+import { deletePreset, listCustomPresets, savePreset } from './services/presets'
+import { presetOf, setCustomPresetSource } from '../shared/presets'
 import * as materials from './services/materials'
 import * as drafts from './services/drafts'
 import { claudeStatus, installInDesktop, openClaudeDesktop, removeFromDesktop } from './claude'
@@ -99,7 +101,7 @@ const settingsSchema = z
     questionTypes: z.enum(['all', 'choice', 'written']).optional(),
     timeWarning: z.boolean().optional(),
     practice: z.boolean().optional(),
-    preset: z.enum(['FC1', 'CS1', 'ELA']).nullable().optional(),
+    preset: z.string().max(80).refine((v) => presetOf(v) !== null, 'Unknown preset').nullable().optional(),
     warnUnanswered: z.boolean().nullable().optional(),
     showPace: z.boolean().optional(),
     // Sent back when retrying the questions missed in an attempt; the pace is worked out again.
@@ -111,7 +113,7 @@ const settingsSchema = z
   })
   .strict()
 
-const presetSchema = z.enum(['FC1', 'CS1', 'ELA'])
+const presetSchema = z.string().max(80).refine((v) => presetOf(v) !== null, 'Unknown preset')
 
 const quizSettingsSchema = z
   .object({
@@ -227,6 +229,9 @@ function localDateTime(iso: string | null): string {
 let markRun: AbortController | null = null
 
 export function registerIpc(): void {
+  // Presets you made are read from the open data whenever they're needed.
+  setCustomPresetSource(() => (ctx.db ? listCustomPresets(ctx.db) : []))
+
   // ----- App -----
   handle('app:boot', null, () => bootState())
   handle('app:version', null, () => app.getVersion())
@@ -322,6 +327,32 @@ export function registerIpc(): void {
   )
   handle('modules:study', z.object({ id }).strict(), (req) => study.studyOverview(requireDb().db, req.id))
 
+  // ----- Presets you made -----
+  handle('presets:list', null, () => listCustomPresets(requireDb().db))
+  handle(
+    'presets:save',
+    z
+      .object({
+        id: z.string().max(80).nullable(),
+        preset: z
+          .object({
+            name: z.string().max(80),
+            scoring: z.enum(['strict', 'partial', 'moodle', 'custom']),
+            timeLimitMinutes: z.number().int().min(1).max(600),
+            questionCount: z.number().int().min(1).max(500).nullable(),
+            marksPerQuestion: z.number().int().min(1).max(100).nullable(),
+            answers: z.enum(['single', 'any']),
+            optionsPerQuestion: z.number().int().min(2).max(26).nullable(),
+            lastOption: z.string().max(120).nullable(),
+            warnUnanswered: z.boolean()
+          })
+          .strict()
+      })
+      .strict(),
+    (req) => savePreset(requireDb().db, req.preset, req.id)
+  )
+  handle('presets:delete', z.object({ id: z.string().max(80) }).strict(), (req) => deletePreset(requireDb().db, req.id))
+
   // ----- Quizzes -----
   handle('quizzes:detail', z.object({ id }).strict(), (req) => quizzes.quizDetail(requireDb().db, req.id))
   handle('quizzes:rename', z.object({ id, title: text(200), description: nullableText(2000) }).strict(), (req) =>
@@ -369,7 +400,7 @@ export function registerIpc(): void {
         text: csvText,
         assets: assetsSchema,
         settings: settingsFileSchema,
-        preset: z.enum(['FC1', 'CS1', 'ELA', 'none']).nullable().optional()
+        preset: z.union([z.literal('none'), presetSchema]).nullable().optional()
       })
       .strict(),
     (req) => quizzes.previewImport(requireDb().db, req.moduleId, req.filename, req.text, req.assets, { settings: req.settings, preset: req.preset })

@@ -4,6 +4,7 @@ import { Toggle } from '../components/ui'
 import { AiConnection } from '../components/AiSetup'
 import { ClaudeSettings } from '../components/Claude'
 import { SyncSettings } from '../components/Sync'
+import { PresetSettings } from '../components/PresetSettings'
 import { api, errorMessage } from '../api'
 import { Icon } from '../components/Icon'
 import { Dialog, ErrorNote, Loading, Segmented, useLoad, useToast } from '../components/ui'
@@ -71,6 +72,13 @@ export function SettingsPage({ onDataChanged, section = null }: { onDataChanged:
               ]}
             />
           </div>
+        </div>
+      </section>
+
+      <section className="settings-section" aria-labelledby="s-presets" id="settings-presets">
+        <h2 id="s-presets" className="settings-h">Exam presets</h2>
+        <div className="settings-body">
+          <PresetSettings />
         </div>
       </section>
 

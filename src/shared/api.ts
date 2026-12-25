@@ -1,3 +1,4 @@
+import type { Preset, PresetInput } from './presets'
 import type {
   ExportFormat,
   ModuleSettings,
@@ -71,6 +72,9 @@ export interface IpcContract {
   'modules:delete': [{ id: number; confirmName: string }, void]
   'modules:detail': [{ id: number }, ModuleDetail]
   'modules:settings': [{ id: number; settings: ModuleSettings }, ModuleSettings]
+  'presets:list': [void, Preset[]]
+  'presets:save': [{ id: string | null; preset: PresetInput }, Preset]
+  'presets:delete': [{ id: string }, void]
   'modules:study': [{ id: number }, StudyOverview]
 
   'quizzes:detail': [{ id: number }, QuizDetail]
@@ -207,6 +211,9 @@ export const CHANNELS = [
   'modules:delete',
   'modules:detail',
   'modules:settings',
+  'presets:list',
+  'presets:save',
+  'presets:delete',
   'modules:study',
   'quizzes:detail',
   'quizzes:rename',

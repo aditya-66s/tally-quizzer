@@ -6,7 +6,7 @@ import { ChatGuides } from '../components/AiSetup'
 import { useToast } from '../components/ui'
 import { href } from '../lib/router'
 import type { ParsedQuestion } from '../../../shared/types'
-import { PRESETS, PRESET_IDS } from '../../../shared/presets'
+import { usePresets } from '../lib/presets'
 
 const SECTIONS = [
   { id: 'start', label: 'Quick start' },
@@ -186,6 +186,7 @@ const ERRORS: { problem: string; fix: string }[] = [
 ]
 
 export function HelpPage({ section }: { section: string | null }) {
+  const { presets } = usePresets()
   const toast = useToast()
 
   useEffect(() => {
@@ -386,10 +387,10 @@ export function HelpPage({ section }: { section: string | null }) {
                 </tr>
               </thead>
               <tbody>
-                {PRESET_IDS.map((p) => (
-                  <tr key={p}>
-                    <td className="mono">{p}</td>
-                    <td>{PRESETS[p].summary}</td>
+                {presets.map((p) => (
+                  <tr key={p.id}>
+                    <td className={p.custom ? undefined : 'mono'}>{p.name}</td>
+                    <td>{p.summary}</td>
                   </tr>
                 ))}
               </tbody>

@@ -721,6 +721,45 @@ test.describe('packaged app', () => {
     await close(r)
   })
 
+  test('presets you make: made in Settings, chosen for a module, checks imports and sets the quiz up', async () => {
+    const env = newEnv()
+    const r = await launch(env)
+    await setupDefault(r.page)
+    await nav(r.page, 'Settings').click()
+    await r.page.getByTestId('new-preset').click()
+    await r.page.locator('#pr-name').fill('MATH1 midterm')
+    await r.page.locator('#pr-scoring').selectOption('partial')
+    await r.page.locator('#pr-time').fill('50')
+    await r.page.locator('#pr-count').fill('10')
+    await r.page.getByText('Every question has the same number of options').click()
+    await r.page.locator('#pr-options').fill('4')
+    await expect(r.page.getByTestId('preset-preview')).toHaveText('10 questions in 50 minutes; one or more answers; 4 options; partial credit, no penalties; warns about blanks.')
+    if (process.env.TALLY_SHOTS) await r.page.screenshot({ path: path.join(process.env.TALLY_SHOTS, 'preset-dialog.png') })
+    await r.page.getByTestId('save-preset').click()
+    await expect(r.page.getByTestId('custom-preset')).toContainText('MATH1 midterm')
+    if (process.env.TALLY_SHOTS) await r.page.getByTestId('preset-settings').screenshot({ path: path.join(process.env.TALLY_SHOTS, 'preset-settings.png') })
+
+    await createModule(r.page, 'Maths')
+    await r.page.getByTestId('module-settings').click()
+    await r.page.locator('#ms-preset').selectOption({ label: 'MATH1 midterm' })
+    await r.page.getByTestId('save-module-settings').click()
+    await expect(r.page.getByTestId('module-preset')).toHaveText('MATH1 midterm preset')
+
+    // A question with three options is refused; four are fine.
+    const bad = path.join(env.root, 'bad.csv')
+    fs.writeFileSync(bad, 'question,option_a,option_b,option_c,type,correct\nQ,a,b,c,single,A\n')
+    await importCsv(r, bad)
+    await expect(r.page.getByTestId('import-errors')).toContainText('MATH1 midterm')
+    const good = path.join(env.root, 'mock.csv')
+    fs.writeFileSync(good, 'question,option_a,option_b,option_c,option_d,type,correct\nQ1,a,b,c,d,single,A\nQ2,a,b,c,d,single,B\n')
+    await stubOpenDialog(r.app, good)
+    await r.page.getByTestId('choose-csv').click()
+    await r.page.getByTestId('save-import').click()
+    await expect(r.page.getByTestId('quiz-preset')).toHaveText('MATH1 midterm')
+    expect(r.consoleErrors).toEqual([])
+    await close(r)
+  })
+
   test('presets and studying: CS1 checks, blank warning, history, traps, pace, sets, mistakes and export', async () => {
     const shots = process.env.TALLY_SHOTS
     const shot = async (name: string): Promise<void> => {

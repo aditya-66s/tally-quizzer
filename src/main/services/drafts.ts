@@ -2,7 +2,7 @@ import type { DB } from '../db/connection'
 import { nowIso } from '../db/connection'
 import { validateQuizCsv } from '../csv/validate'
 import type { GenerateFormat, ImportResult, QuizAssets, QuizDraftRow } from '../../shared/types'
-import { PRESETS, type PresetId } from '../../shared/presets'
+import { presetOf, type PresetId } from '../../shared/presets'
 import { getModule } from './modules'
 import { commitImport } from './quizzes'
 import { readModuleSettings } from './quizSettings'
@@ -51,7 +51,7 @@ function assetsOf(json: string): QuizAssets {
   }
 }
 
-const presetOf = (p: string | null): PresetId | null => (p && p in PRESETS ? (p as PresetId) : null)
+const knownPreset = (p: string | null): PresetId | null => (p && presetOf(p) ? p : null)
 
 /** Check a draft as it will be added: with its images and the preset that applies. */
 export function validateDraft(db: DB, moduleId: number, csv: string, assets: QuizAssets, preset: PresetId | null) {
@@ -61,7 +61,7 @@ export function validateDraft(db: DB, moduleId: number, csv: string, assets: Qui
 
 function mapDraft(db: DB, r: RawDraft): QuizDraftRow {
   const assets = assetsOf(r.assets_json)
-  const v = validateDraft(db, r.module_id, r.csv_text, assets, presetOf(r.preset))
+  const v = validateDraft(db, r.module_id, r.csv_text, assets, knownPreset(r.preset))
   const ids = materialIds(r.material_ids_json)
   const labels = ids.length
     ? (db
@@ -80,7 +80,7 @@ function mapDraft(db: DB, r: RawDraft): QuizDraftRow {
     shortCount: v.questions.filter((q) => q.type === 'short').length,
     matchCount: v.questions.filter((q) => q.type === 'match').length,
     imageCount: v.imagePaths.filter((p) => p in assets).length,
-    preset: presetOf(r.preset),
+    preset: knownPreset(r.preset),
     topics: [...new Set(v.questions.map((q) => q.topic).filter((t): t is string => !!t))],
     source: r.source,
     note: r.note,
@@ -155,7 +155,7 @@ export function getDraft(db: DB, id: number): QuizDraftRow {
 
 export function draftCsv(db: DB, id: number): { title: string; moduleId: number; csv: string; assets: QuizAssets; preset: PresetId | null } {
   const r = rawDraft(db, id)
-  return { title: r.title, moduleId: r.module_id, csv: r.csv_text, assets: assetsOf(r.assets_json), preset: presetOf(r.preset) }
+  return { title: r.title, moduleId: r.module_id, csv: r.csv_text, assets: assetsOf(r.assets_json), preset: knownPreset(r.preset) }
 }
 
 /** Drafts in one module, or in every module when moduleId is null. Newest first. */
@@ -188,7 +188,7 @@ export function approveDraft(db: DB, id: number, title: string): ImportResult {
       filename: `${r.title}.csv`,
       text: r.csv_text,
       assets: assetsOf(r.assets_json),
-      ...(presetOf(r.preset) ? { settings: { preset: presetOf(r.preset) } } : {}),
+      ...(knownPreset(r.preset) ? { settings: { preset: knownPreset(r.preset) } } : {}),
       title: title.trim() || r.title,
       mode: 'new',
       targetQuizId: null,

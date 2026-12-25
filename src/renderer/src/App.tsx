@@ -19,6 +19,7 @@ import { UploadPage } from './pages/Upload'
 import { Welcome } from './pages/Welcome'
 import { Onboarding } from './pages/Onboarding'
 import { SyncDialogs, SyncProvider } from './components/Sync'
+import { PresetsProvider } from './lib/presets'
 
 export function App() {
   const [boot, setBoot] = useState<BootState | null>(null)
@@ -45,7 +46,9 @@ export function App() {
       {boot.kind === 'ready' ? (
         <ThemeProvider initial={boot.theme} persist>
           <SyncProvider>
-            <Shell onDataChanged={refresh} key={boot.dataDir} upgrade={boot.upgrade} />
+            <PresetsProvider key={boot.dataDir}>
+              <Shell onDataChanged={refresh} key={boot.dataDir} upgrade={boot.upgrade} />
+            </PresetsProvider>
           </SyncProvider>
         </ThemeProvider>
       ) : (

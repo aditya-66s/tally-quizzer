@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MAX_CSV_BYTES } from '../../../shared/api'
 import type { CsvIssue, GenerateResult, ImportPreview, MarkingMode, ModuleRow, QuizAssets, QuizSettings } from '../../../shared/types'
-import { PRESETS, PRESET_IDS, type PresetId } from '../../../shared/presets'
+import { presetOf, type PresetId, presetName } from '../../../shared/presets'
+import { PresetOptions } from '../lib/presets'
 import { GenerateForm, type GenerateBase } from '../components/GenerateForm'
 import { ClaudeLogo } from '../components/Brand'
 import { MakeWithClaude } from '../components/Claude'
@@ -490,11 +491,11 @@ function PresetPicker({
 }) {
   const fromFile = preview.fileSettings?.preset ?? null
   const auto = fromFile ?? modulePreset
-  const autoLabel = auto ? `${auto} (from ${fromFile ? preview.settingsFile : 'the module'})` : 'None'
+  const autoLabel = auto ? `${presetOf(auto)?.name ?? auto} (from ${fromFile ? preview.settingsFile : 'the module'})` : 'None'
   const file = preview.fileSettings
   const fileBits = file
     ? [
-        file.preset ? `preset ${file.preset}` : null,
+        file.preset ? `preset ${presetName(file.preset)}` : null,
         file.scoring ? `scoring ${file.scoring}` : null,
         file.timeLimitMinutes !== undefined ? (file.timeLimitMinutes ? `${file.timeLimitMinutes} minutes` : 'no time limit') : null,
         file.warnUnanswered !== undefined ? (file.warnUnanswered ? 'warn about blanks' : 'no blank warning') : null,
@@ -504,7 +505,7 @@ function PresetPicker({
     : []
   return (
     <div className="preset-picker" data-testid="preset-picker">
-      <Field label="Exam preset" htmlFor="imp-preset" hint={preview.preset ? PRESETS[preview.preset].summary : 'No preset: the file is checked against Tally’s usual rules only.'}>
+      <Field label="Exam preset" htmlFor="imp-preset" hint={presetOf(preview.preset)?.summary ?? 'No preset: the file is checked against Tally’s usual rules only.'}>
         <select
           id="imp-preset"
           className="input"
@@ -513,11 +514,7 @@ function PresetPicker({
         >
           <option value="">Automatic: {autoLabel}</option>
           <option value="none">None</option>
-          {PRESET_IDS.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
+          <PresetOptions />
         </select>
       </Field>
       {preview.settingsFile ? (

@@ -117,6 +117,7 @@ describe('combining two computers', () => {
       updatedAttempts: 0,
       materials: 0,
       drafts: 0,
+      presets: 0,
       deleted: 0
     })
     expect(count(home, 'SELECT COUNT(*) FROM attempts')).toBe(3)
