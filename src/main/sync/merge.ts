@@ -21,6 +21,7 @@ export interface MergeReport {
   materials: number
   drafts: number
   presets: number
+  notes: number
   deleted: number
 }
 
@@ -81,6 +82,7 @@ export function mergeInto(local: DB, other: DB): MergeReport {
     materials: 0,
     drafts: 0,
     presets: 0,
+    notes: 0,
     deleted: 0
   }
 
@@ -250,6 +252,19 @@ export function mergeInto(local: DB, other: DB): MergeReport {
       for (let n = 2; local.prepare('SELECT 1 FROM presets WHERE name = ? COLLATE NOCASE').get(name); n++) name = `${p.name} (${n})`
       insert(local, 'presets', p, { name })
       report.presets++
+    }
+
+    // 6c. Highlights and notes on materials: by uid, keeping whichever copy was changed last.
+    for (const n of all(other, 'SELECT * FROM material_notes')) {
+      const materialId = materialMap.get(Number(n.material_id))
+      if (!alive(n) || materialId === undefined) continue
+      const mine = local.prepare('SELECT id, updated_at FROM material_notes WHERE uid = ?').get(n.uid) as Row | undefined
+      if (mine) {
+        if (String(n.updated_at) > String(mine.updated_at)) update(local, 'material_notes', Number(mine.id), n, { material_id: materialId })
+        continue
+      }
+      insert(local, 'material_notes', n, { material_id: materialId })
+      report.notes++
     }
 
     // 7. Attempts and their responses.

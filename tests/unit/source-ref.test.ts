@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchMaterial, parseSource, splitPages } from '../../src/shared/sourceRef'
+import { makeWithClaudePrompt, matchMaterial, onlyPageOf, parseSource, splitPages } from '../../src/shared/sourceRef'
 
 const mats = [
   { id: 1, label: 'Week 3 slides', filename: 'week3_slides.pdf' },
@@ -37,5 +37,20 @@ describe('question sources', () => {
     expect(splitPages('[Page 1]\nOne\n\n[Page 2]\nTwo')).toEqual({ word: 'Page', pages: ['One', 'Two'] })
     expect(splitPages('[Slide 1]\nA\n[Slide 2]\n')).toEqual({ word: 'Slide', pages: ['A', ''] })
     expect(splitPages('Just text')).toEqual({ word: null, pages: ['Just text'] })
+  })
+
+  it('Quiz me on this page uses that page alone', () => {
+    const src = { name: 'Week 3 slides (w3.pdf)', kind: 'pdf', chars: 40, text: '[Page 1]\nOne\n\n[Page 2]\nActive sites\n\n[Page 3]\n' }
+    expect(onlyPageOf(src, 2)).toEqual({ name: 'Week 3 slides (w3.pdf), page 2', kind: 'pdf', chars: 12, text: 'Active sites' })
+    expect(onlyPageOf(src, 3)).toBeNull()
+    expect(onlyPageOf(src, 9)).toBeNull()
+    expect(onlyPageOf({ ...src, text: 'No pages' }, 1)).toBeNull()
+    const p = makeWithClaudePrompt({ moduleName: 'Biochem', count: 10, format: 'choice', materials: ['Week 3 slides'], page: 2 })
+    expect(p).toBe(
+      'Use Tally to make a 10-question multiple-choice quiz for Biochem from page 2 of “Week 3 slides” only (the text after [Page 2] or [Slide 2] and before the next one). Save it to Tally when it’s ready.'
+    )
+    expect(makeWithClaudePrompt({ moduleName: 'B', count: 8, format: 'mixed', materials: ['A', 'C'], page: 2 })).toBe(
+      'Use Tally to make a 8-question mixed quiz for B from “A”, “C”. Include about 2 written questions with mark schemes. Save it to Tally when it’s ready.'
+    )
   })
 })

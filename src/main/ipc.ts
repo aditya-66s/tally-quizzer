@@ -7,7 +7,7 @@ import type { Channel, IpcEnvelope, Req, Res } from '../shared/api'
 import { MAX_CSV_BYTES, RELEASES_URL } from '../shared/api'
 import { MAX_ASSET_BYTES, MAX_IMAGE_BYTES } from '../shared/assets'
 import { MAX_ZIP_BYTES, readCsvWithImages, unpackQuizZip } from './csv/bundle'
-import { MODULE_COLOURS, type HistoryFilter, type ImportResult, type LocalPrefs, type MaterialRow } from '../shared/types'
+import { MODULE_COLOURS, NOTE_COLOURS, type HistoryFilter, type ImportResult, type LocalPrefs, type MaterialRow } from '../shared/types'
 import {
   adopt,
   afterOpen,
@@ -62,7 +62,9 @@ import { applyTitleBarTheme, isTrustedUrl } from './window'
 import { checkForUpdates, installUpdate, isOfferedDownload, startInAppUpdate, updateProgress } from './updates'
 import * as ai from './ai/service'
 import { aiSettings, forgetKey, loadKey, saveKey, setAiMarking, setModel } from './ai/keystore'
-import { verifyKey } from './ai/openrouter'
+import { chatOnce, verifyKey } from './ai/openrouter'
+import { requireAi } from './ai/service'
+import * as notes from './services/notes'
 import { MAX_SOURCE_BYTES, SOURCE_EXTENSIONS } from './ai/extract'
 import type { DB } from './db/connection'
 import { sync } from './sync/service'
@@ -230,6 +232,7 @@ function localDateTime(iso: string | null): string {
 
 /** The Claude Code marking run in progress, if any. */
 let markRun: AbortController | null = null
+let explainRun: AbortController | null = null
 
 /** Preferences kept on this computer, with their defaults. */
 function readPrefs(): LocalPrefs {
@@ -816,7 +819,8 @@ export function registerIpc(): void {
         instructions: z.string().max(2000).nullable(),
         sourceTokens: z.array(z.string().max(64)).max(10),
         materialIds: z.array(id).max(60),
-        extendQuizId: id.nullable()
+        extendQuizId: id.nullable(),
+        onlyPage: z.number().int().positive().max(100_000).nullable().optional()
       })
       .strict(),
     (req) => ai.generate(requireDb().db, req)
@@ -1013,6 +1017,77 @@ export function registerIpc(): void {
   handle('viewer:pdf', z.object({ id }).strict(), (req) => {
     const { db, dataDir } = requireDb()
     return viewerPdf(db, dataDir, req.id)
+  })
+
+  // Highlights and notes on materials, and Explain this.
+  const colour = z.enum(NOTE_COLOURS)
+  const rects = z
+    .array(z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().min(0).max(1), h: z.number().min(0).max(1) }).strict())
+    .max(200)
+    .nullable()
+  const page = z.number().int().positive().max(100_000)
+  handle('notes:list', z.object({ materialId: id }).strict(), (req) => notes.listNotes(requireDb().db, req.materialId))
+  handle('notes:counts', z.object({ moduleId: id }).strict(), (req) => notes.noteCounts(requireDb().db, req.moduleId))
+  handle(
+    'notes:add',
+    z.object({ materialId: id, page, quote: z.string().max(notes.QUOTE_MAX * 4), rects, colour, note: z.string().max(notes.NOTE_MAX).nullable() }).strict(),
+    (req) => notes.addNote(requireDb().db, req)
+  )
+  handle('notes:update', z.object({ id, colour: colour.optional(), note: z.string().max(notes.NOTE_MAX).nullable().optional() }).strict(), (req) =>
+    notes.updateNote(requireDb().db, req.id, req)
+  )
+  handle('notes:delete', z.object({ id }).strict(), (req) => notes.deleteNote(requireDb().db, req.id))
+  const explainReq = z
+    .object({
+      materialId: id,
+      page,
+      quote: z.string().max(notes.QUOTE_MAX * 4),
+      rects,
+      question: z.string().max(notes.QUESTION_MAX).nullable(),
+      noteId: id.nullable()
+    })
+    .strict()
+  handle('notes:explainStatus', null, () => ({ claudeCode: findClaudeCli() !== null, aiKey: aiSettings().configured }))
+  handle('notes:explainPrompt', explainReq, (req) => notes.explainPrompt(requireDb().db, req))
+  // Claude Code when it is installed, else the AI key; the answer is kept on the highlight.
+  handle('notes:explain', explainReq, async (req) => {
+    const prompt = notes.explainPrompt(requireDb().db, req)
+    if (explainRun) throw new UserError('Claude is already answering. Wait for it, or stop it first.')
+    const cli = findClaudeCli()
+    if (!cli && !aiSettings().configured) {
+      throw new UserError('Explain this needs Claude Code on this computer or an AI key (Settings → AI). You can copy the question for Claude instead.', 'NO_CLAUDE')
+    }
+    explainRun = new AbortController()
+    try {
+      let answer: string
+      let by: string
+      if (cli) {
+        answer = await runClaudeCode({ cli, spec: currentLaunchSpec(), prompt, tools: [], signal: explainRun.signal, timeoutMs: 4 * 60_000 })
+        by = 'Claude Code'
+      } else {
+        const ai = requireAi()
+        const signal = explainRun.signal
+        answer = await Promise.race([
+          chatOnce(ai.key, ai.model, [{ role: 'user', content: prompt }], { temperature: 0.3, maxTokens: 2500, timeoutMs: 120_000 }),
+          new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(new ClaudeCodeError('Stopped.', 'CANCELLED'))))
+        ])
+        by = ai.model
+      }
+      return notes.saveExplanation(requireDb().db, req, answer, by)
+    } catch (e) {
+      if (e instanceof ClaudeCodeError) {
+        if (e.code === 'CANCELLED') throw new UserError('Stopped. Nothing was saved.', 'CANCELLED')
+        if (e.code === 'TIMEOUT') throw new UserError('Claude took too long, so Tally stopped it. Try again.', 'TIMEOUT')
+        throw new UserError(e.message, e.code)
+      }
+      if (e instanceof UserError) throw e
+      throw new UserError(`Claude couldn't answer: ${e instanceof Error ? e.message : String(e)}`, 'AI')
+    } finally {
+      explainRun = null
+    }
+  })
+  handle('notes:cancelExplain', null, () => {
+    explainRun?.abort()
   })
 
   handle('settings:getTheme', null, () => {

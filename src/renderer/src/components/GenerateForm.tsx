@@ -20,11 +20,14 @@ export function GenerateForm({
   moduleId,
   preselected = [],
   base = null,
+  onlyPage = null,
   onGenerated
 }: {
   moduleId: number
   preselected?: number[]
   base?: GenerateBase | null
+  /** Quiz me on this page: only this page of the one preselected material. */
+  onlyPage?: number | null
   onGenerated: (r: GenerateResult) => void
 }) {
   const g = base?.generation ?? null
@@ -115,6 +118,14 @@ export function GenerateForm({
     }
   }
 
+  // The page applies while just that one material is chosen.
+  const pageMaterial = onlyPage && preselected.length === 1 ? (library?.find((m) => m.id === preselected[0]) ?? null) : null
+  const pageOf = pageMaterial && chosen.size === 1 && chosen.has(pageMaterial.id) && sources.length === 0 ? onlyPage : null
+  useEffect(() => {
+    if (pageMaterial && !topic) setTopic(`Page ${onlyPage} of ${pageMaterial.label}`)
+    // Only when the material is first known.
+  }, [pageMaterial?.id])
+
   const generate = async (): Promise<void> => {
     setBusy(true)
     setError(null)
@@ -128,7 +139,8 @@ export function GenerateForm({
         instructions: instructions.trim() || null,
         sourceTokens: sources.map((s) => s.token),
         materialIds: [...chosen].filter((id) => library?.some((m) => m.id === id)),
-        extendQuizId: base?.extend ? base.quizId : null
+        extendQuizId: base?.extend ? base.quizId : null,
+        onlyPage: pageOf
       })
       onGenerated(r)
     } catch (e) {
@@ -190,6 +202,17 @@ export function GenerateForm({
         />
       </Field>
 
+      {pageMaterial ? (
+        <p className={pageOf ? 'only-page small' : 'only-page small muted'} data-testid="only-page">
+          {pageOf ? (
+            <>
+              Only page {onlyPage} of <strong>{pageMaterial.label}</strong> is used.
+            </>
+          ) : (
+            <>With other material chosen, all of it is used, not just page {onlyPage}.</>
+          )}
+        </p>
+      ) : null}
       <div className="field">
         <span className="field-label">Study material (optional, more accurate)</span>
         {library && library.length ? (

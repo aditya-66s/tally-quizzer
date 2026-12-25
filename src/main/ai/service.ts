@@ -10,6 +10,7 @@ import { AiError, chat, chatOnce, listModels, type ModelInfo } from './openroute
 import { combineSources, extractSource, type ExtractedSource } from './extract'
 import { buildGenerationMessages, buildRepairMessages, generatedToCsv, keepValidRows, questionsToCsv } from './generate'
 import { materialSources } from '../services/materials'
+import { onlyPageOf } from '../../shared/sourceRef'
 import { validateQuizCsv } from '../csv/validate'
 import { buildMarkingMessages, parseMarking } from './mark'
 
@@ -110,6 +111,12 @@ export async function generate(db: DB, req: GenerateRequest): Promise<GenerateRe
     return s
   })
   const saved = materialSources(db, req.moduleId, req.materialIds)
+  // Quiz me on this page: only that page's text.
+  if (req.onlyPage && saved.length === 1) {
+    const page = onlyPageOf(saved[0], req.onlyPage)
+    if (!page) throw new UserError('That page has no text to make a quiz from.')
+    saved[0] = page
+  }
   const chosen = [...saved, ...oneOff]
   const { material, truncated } = combineSources(chosen)
 

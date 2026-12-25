@@ -99,8 +99,8 @@ export function claudeCodeArgs(mcpConfigFile: string, tools: string[]): string[]
     // No built-in tools (files, shell, web): only Tally's tools are available.
     '--tools',
     '',
-    '--allowedTools',
-    tools.join(',')
+    // With no tools allowed (a plain question), none is named.
+    ...(tools.length ? ['--allowedTools', tools.join(',')] : [])
   ]
 }
 

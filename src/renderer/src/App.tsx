@@ -147,7 +147,8 @@ function Shell({ onDataChanged, upgrade }: { onDataChanged: () => void; upgrade:
             materialIds={route.materialIds ?? []}
             quizId={route.quizId ?? null}
             extend={!!route.extend}
-            key={`${route.moduleId ?? 0}-${route.quizId ?? 0}-${route.extend ? 1 : 0}-${(route.materialIds ?? []).join('.')}`}
+            page={route.page ?? null}
+            key={`${route.moduleId ?? 0}-${route.quizId ?? 0}-${route.extend ? 1 : 0}-${(route.materialIds ?? []).join('.')}-${route.page ?? 0}`}
           />
         )}
       </main>

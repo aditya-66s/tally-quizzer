@@ -4,6 +4,11 @@ import type {
   ExamCountdown,
   LocalPrefs,
   ViewerMaterial,
+  MaterialNote,
+  NewNote,
+  NoteColour,
+  ExplainRequest,
+  ExplainStatus,
   CramRequest,
   CramStatus,
   ModuleSettings,
@@ -159,6 +164,15 @@ export interface IpcContract {
   'settings:setPrefs': [Partial<LocalPrefs>, LocalPrefs]
   'viewer:material': [{ id: number }, ViewerMaterial]
   'viewer:pdf': [{ id: number }, Uint8Array]
+  'notes:list': [{ materialId: number }, MaterialNote[]]
+  'notes:counts': [{ moduleId: number }, Record<number, number>]
+  'notes:add': [NewNote, MaterialNote]
+  'notes:update': [{ id: number; colour?: NoteColour; note?: string | null }, MaterialNote]
+  'notes:delete': [{ id: number }, void]
+  'notes:explainStatus': [null, ExplainStatus]
+  'notes:explain': [ExplainRequest, MaterialNote]
+  'notes:explainPrompt': [ExplainRequest, string]
+  'notes:cancelExplain': [null, void]
   'settings:getTheme': [void, ThemePreference]
   'settings:setTheme': [{ theme: ThemePreference }, void]
 
@@ -301,6 +315,15 @@ export const CHANNELS = [
   'settings:setPrefs',
   'viewer:material',
   'viewer:pdf',
+  'notes:list',
+  'notes:counts',
+  'notes:add',
+  'notes:update',
+  'notes:delete',
+  'notes:explainStatus',
+  'notes:explain',
+  'notes:explainPrompt',
+  'notes:cancelExplain',
   'settings:getTheme',
   'settings:setTheme',
   'data:info',

@@ -1016,6 +1016,8 @@ export interface GenerateRequest {
   materialIds: number[]
   /** Add new questions to this quiz's latest version instead of writing a fresh set. */
   extendQuizId: number | null
+  /** Only this page (or slide) of the one chosen material. */
+  onlyPage?: number | null
 }
 
 /** How a quiz version was generated, so it can be regenerated or extended later. */
@@ -1232,4 +1234,60 @@ export interface SyncStatus {
   error: string | null
   /** What the last combine added, shown once. */
   combined: { attempts: number; quizzes: number; modules: number } | null
+}
+
+/** Highlight colours for notes on a material. */
+export const NOTE_COLOURS = ['yellow', 'green', 'blue', 'pink'] as const
+export type NoteColour = (typeof NOTE_COLOURS)[number]
+
+/** Where a highlight sits on a PDF page, as fractions of the page's width and height. */
+export interface NoteRect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/** A highlight on a material's page, with your note and anything Claude explained about it. */
+export interface MaterialNote {
+  id: number
+  materialId: number
+  page: number
+  quote: string
+  /** Where it is on the PDF page; null when it was made in the text view. */
+  rects: NoteRect[] | null
+  colour: NoteColour
+  note: string | null
+  question: string | null
+  answer: string | null
+  /** "Claude Code" or the AI model that answered. */
+  answeredBy: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface NewNote {
+  materialId: number
+  page: number
+  quote: string
+  rects: NoteRect[] | null
+  colour: NoteColour
+  note: string | null
+}
+
+export interface ExplainRequest {
+  materialId: number
+  page: number
+  quote: string
+  rects: NoteRect[] | null
+  /** What to ask; empty means "Explain this". */
+  question: string | null
+  /** The highlight to keep the answer on, if there is one already. */
+  noteId: number | null
+}
+
+/** Who can answer "Explain this" on this computer. */
+export interface ExplainStatus {
+  claudeCode: boolean
+  aiKey: boolean
 }

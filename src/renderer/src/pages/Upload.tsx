@@ -21,12 +21,15 @@ export function UploadPage({
   initialModule,
   materialIds = [],
   quizId = null,
-  extend = false
+  extend = false,
+  page = null
 }: {
   initialModule: number | null
   materialIds?: number[]
   quizId?: number | null
   extend?: boolean
+  /** Quiz me on this page: a page of the one material in materialIds. */
+  page?: number | null
 }) {
   const [base, setBase] = useState<GenerateBase | null>(null)
   useEffect(() => {
@@ -250,11 +253,12 @@ export function UploadPage({
                 </button>
               ) : null}
             </div>
-            {method === 'claude' && moduleId && mod ? <MakeWithClaude moduleId={moduleId} moduleName={mod.name} /> : null}
+            {method === 'claude' && moduleId && mod ? <MakeWithClaude moduleId={moduleId} moduleName={mod.name} preselected={materialIds} page={page} /> : null}
             {method === 'ai' && moduleId && (!quizId || base) ? (
               <GenerateForm
                 moduleId={moduleId}
                 preselected={materialIds}
+                onlyPage={page}
                 base={base}
                 onGenerated={(r) => {
                   setAiInfo(r)

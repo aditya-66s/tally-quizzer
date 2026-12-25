@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ViewerMaterial } from '../../../shared/types'
+import type { MaterialNote, NoteColour, ViewerMaterial } from '../../../shared/types'
 import { api, errorMessage } from '../api'
 import { Icon } from '../components/Icon'
-import { ErrorNote, Loading, Segmented, Swatch, useLoad } from '../components/ui'
+import { AskBox, MarkedText, NoteCard, PdfMarks, readSelection, SelectionBar, type Picked } from '../components/Notes'
+import { ErrorNote, Loading, Segmented, Swatch, useLoad, useToast } from '../components/ui'
 import { openPdf, type PDFDocumentLoadingTask, type PDFDocumentProxy, type PDFPageProxy } from '../lib/pdfjs'
 import { href } from '../lib/router'
 
@@ -38,6 +39,71 @@ function Viewer({ m, start, back }: { m: ViewerMaterial; start: number; back: st
   const [current, setCurrent] = useState(start)
   const [jump, setJump] = useState<{ page: number; n: number }>({ page: start, n: 0 })
   const word = m.pageWord ?? 'Page'
+  const toast = useToast()
+  const [notes, setNotes] = useState<MaterialNote[]>([])
+  const [selected, setSelected] = useState<number | null>(null)
+  const [picked, setPicked] = useState<Picked | null>(null)
+  const [asking, setAsking] = useState<{ page: number; quote: string; rects: Picked['rects']; noteId: number | null } | null>(null)
+  const [panel, setPanel] = useState(false)
+  const body = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    api('notes:list', { materialId: m.id })
+      .then((list) => {
+        setNotes(list)
+        if (list.length) setPanel(true)
+      })
+      .catch(() => undefined)
+  }, [m.id])
+  const put = useCallback((n: MaterialNote) => setNotes((all) => [...all.filter((x) => x.id !== n.id), n].sort((a, b) => a.page - b.page || a.createdAt.localeCompare(b.createdAt) || a.id - b.id)), [])
+
+  // Text chosen on a page: show the toolbar over it.
+  useEffect(() => {
+    const el = body.current
+    if (!el) return
+    const up = (): void => {
+      // After the browser has settled the selection.
+      setTimeout(() => setPicked(readSelection(el, mode === 'pdf')), 0)
+    }
+    const clear = (e: MouseEvent): void => {
+      if (!(e.target as HTMLElement).closest('.selection-bar')) setPicked(null)
+    }
+    const scrolled = (): void => setPicked(null)
+    el.addEventListener('mouseup', up)
+    el.addEventListener('keyup', up)
+    el.addEventListener('mousedown', clear)
+    el.addEventListener('scroll', scrolled, true)
+    return () => {
+      el.removeEventListener('scroll', scrolled, true)
+      el.removeEventListener('mouseup', up)
+      el.removeEventListener('keyup', up)
+      el.removeEventListener('mousedown', clear)
+    }
+  }, [mode])
+
+  const highlight = async (colour: NoteColour, withNote: boolean): Promise<void> => {
+    if (!picked) return
+    try {
+      const n = await api('notes:add', { materialId: m.id, page: picked.page, quote: picked.quote, rects: picked.rects, colour, note: null })
+      put(n)
+      setSelected(n.id)
+      setPanel(true)
+      if (withNote) setEditingNew(n.id)
+    } catch (e) {
+      toast(errorMessage(e), 'bad')
+    }
+    window.getSelection()?.removeAllRanges()
+    setPicked(null)
+  }
+  const [editingNew, setEditingNew] = useState<number | null>(null)
+  const pickNote = useCallback(
+    (id: number) => {
+      setSelected(id)
+      setPanel(true)
+    },
+    []
+  )
+  const pageLabel = (p: number): string => (m.pageWord ? `${m.pageWord.toLowerCase()} ${p}` : m.label)
 
   useEffect(() => {
     if (mode !== 'pdf' || pdf) return
@@ -137,6 +203,17 @@ function Viewer({ m, start, back }: { m: ViewerMaterial; start: number; back: st
             </button>
           </div>
         ) : null}
+        <a
+          className="btn btn-ghost btn-sm"
+          href={href({ name: 'upload', moduleId: m.moduleId, materialIds: [m.id], page: m.pageWord ? current : null })}
+          data-testid="quiz-page"
+          title={m.pageWord ? `Make a quiz from ${word.toLowerCase()} ${current}` : 'Make a quiz from this material'}
+        >
+          <Icon name="play" size={14} /> {m.pageWord ? `Quiz me on this ${word.toLowerCase()}` : 'Quiz me on this'}
+        </a>
+        <button type="button" className={panel ? 'btn btn-ghost btn-sm is-on' : 'btn btn-ghost btn-sm'} onClick={() => setPanel((v) => !v)} aria-pressed={panel} data-testid="notes-toggle">
+          <Icon name="note" size={14} /> Notes{notes.length ? <span className="count-pill num">{notes.length}</span> : null}
+        </button>
         {m.hasPdf ? (
           <Segmented
             label="Show"
@@ -150,15 +227,77 @@ function Viewer({ m, start, back }: { m: ViewerMaterial; start: number; back: st
         ) : null}
       </header>
       {pdfError ? <p className="viewer-note muted small">{pdfError}</p> : null}
-      {mode === 'pdf' ? (
-        pdf ? (
-          <PdfPages pdf={pdf} zoom={zoom} jump={jump} onPage={setCurrent} />
-        ) : (
-          <Loading label="Opening the PDF" />
-        )
-      ) : (
-        <TextPages m={m} jump={jump} onPage={setCurrent} />
-      )}
+      <div className="viewer-body">
+        <div className="viewer-main" ref={body}>
+          {mode === 'pdf' ? (
+            pdf ? (
+              <PdfPages pdf={pdf} zoom={zoom} jump={jump} onPage={setCurrent} notes={notes} selected={selected} onPick={pickNote} />
+            ) : (
+              <Loading label="Opening the PDF" />
+            )
+          ) : (
+            <TextPages m={m} jump={jump} onPage={setCurrent} notes={notes} selected={selected} onPick={pickNote} />
+          )}
+          {picked ? (
+            <SelectionBar
+              picked={picked}
+              onHighlight={(c) => void highlight(c, false)}
+              onNote={() => void highlight('yellow', true)}
+              onExplain={() => {
+                setAsking({ page: picked.page, quote: picked.quote, rects: picked.rects, noteId: null })
+                setPanel(true)
+                setPicked(null)
+              }}
+            />
+          ) : null}
+        </div>
+        {panel ? (
+          <aside className="notes-panel" aria-label="Notes" data-testid="notes-panel">
+            {asking ? (
+              <AskBox
+                key={`${asking.page}:${asking.quote}:${asking.noteId ?? ''}`}
+                materialId={m.id}
+                page={asking.page}
+                quote={asking.quote}
+                rects={asking.rects}
+                noteId={asking.noteId}
+                pageLabel={pageLabel(asking.page)}
+                onAnswered={(n) => {
+                  put(n)
+                  setSelected(n.id)
+                  setAsking(null)
+                }}
+                onClose={() => setAsking(null)}
+              />
+            ) : null}
+            {notes.length === 0 && !asking ? (
+              <p className="small muted notes-empty">Select text on a page to highlight it, add a note, or ask Claude to explain it.</p>
+            ) : (
+              <ul className="note-list">
+                {notes.map((n) => (
+                  <NoteCard
+                    key={n.id}
+                    n={n}
+                    word={word}
+                    selected={selected === n.id}
+                    editNow={editingNew === n.id}
+                    onSelect={() => {
+                      setSelected(n.id)
+                      goTo(n.page)
+                    }}
+                    onChanged={(x) => {
+                      put(x)
+                      if (editingNew === x.id) setEditingNew(null)
+                    }}
+                    onDeleted={() => setNotes((all) => all.filter((x) => x.id !== n.id))}
+                    onFollowUp={() => setAsking({ page: n.page, quote: n.quote, rects: n.rects, noteId: n.id })}
+                  />
+                ))}
+              </ul>
+            )}
+          </aside>
+        ) : null}
+      </div>
     </div>
   )
 }
@@ -199,7 +338,13 @@ function usePageScroll(scroller: React.RefObject<HTMLDivElement | null>, jump: {
   }, [scroller, onPage, ready])
 }
 
-function PdfPages({ pdf, zoom, jump, onPage }: { pdf: PDFDocumentProxy; zoom: number | 'fit'; jump: { page: number; n: number }; onPage: (p: number) => void }) {
+interface Marks {
+  notes: MaterialNote[]
+  selected: number | null
+  onPick: (id: number) => void
+}
+
+function PdfPages({ pdf, zoom, jump, onPage, notes, selected, onPick }: { pdf: PDFDocumentProxy; zoom: number | 'fit'; jump: { page: number; n: number }; onPage: (p: number) => void } & Marks) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [first, setFirst] = useState<{ w: number; h: number } | null>(null)
@@ -223,14 +368,25 @@ function PdfPages({ pdf, zoom, jump, onPage }: { pdf: PDFDocumentProxy; zoom: nu
   return (
     <div className="viewer-scroll" ref={box} data-testid="pdf-pages">
       {scale > 0 && first
-        ? pages.map((n) => <PdfPage key={n} pdf={pdf} n={n} scale={scale} guess={first} root={box} />)
+        ? pages.map((n) => (
+            <PdfPage key={n} pdf={pdf} n={n} scale={scale} guess={first} root={box} notes={notes.filter((x) => x.page === n && x.rects)} selected={selected} onPick={onPick} />
+          ))
         : null}
     </div>
   )
 }
 
 /** One page: drawn when it comes near the view, with its text laid over it so it can be selected. */
-function PdfPage({ pdf, n, scale, guess, root }: { pdf: PDFDocumentProxy; n: number; scale: number; guess: { w: number; h: number }; root: React.RefObject<HTMLDivElement | null> }) {
+function PdfPage({
+  pdf,
+  n,
+  scale,
+  guess,
+  root,
+  notes,
+  selected,
+  onPick
+}: { pdf: PDFDocumentProxy; n: number; scale: number; guess: { w: number; h: number }; root: React.RefObject<HTMLDivElement | null> } & Marks) {
   const holder = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const textBox = useRef<HTMLDivElement>(null)
@@ -287,6 +443,7 @@ function PdfPage({ pdf, n, scale, guess, root }: { pdf: PDFDocumentProxy; n: num
       aria-label={`Page ${n}`}
     >
       {near ? <canvas ref={canvas} style={{ width: w, height: h }} /> : null}
+      {notes.length ? <PdfMarks notes={notes} selected={selected} onPick={onPick} /> : null}
       {near ? <div className="textLayer" ref={textBox} /> : null}
       {failed ? <p className="pdf-page-failed muted small">This page couldn’t be drawn. Switch to Text to read it.</p> : null}
       <span className="pdf-page-n faint small" aria-hidden="true">
@@ -296,7 +453,7 @@ function PdfPage({ pdf, n, scale, guess, root }: { pdf: PDFDocumentProxy; n: num
   )
 }
 
-function TextPages({ m, jump, onPage }: { m: ViewerMaterial; jump: { page: number; n: number }; onPage: (p: number) => void }) {
+function TextPages({ m, jump, onPage, notes, selected, onPick }: { m: ViewerMaterial; jump: { page: number; n: number }; onPage: (p: number) => void } & Marks) {
   const box = useRef<HTMLDivElement>(null)
   usePageScroll(box, jump, onPage, true)
   const word = m.pageWord
@@ -305,7 +462,11 @@ function TextPages({ m, jump, onPage }: { m: ViewerMaterial; jump: { page: numbe
       {m.pages.map((text, i) => (
         <article key={i} className="text-page" data-page={i + 1} aria-label={word ? `${word} ${i + 1}` : undefined}>
           {word ? <h2 className="text-page-n">{`${word} ${i + 1}`}</h2> : null}
-          {text.trim() ? <div className="text-page-body">{text}</div> : <p className="faint small">No text on this {word?.toLowerCase() ?? 'page'}.</p>}
+          {text.trim() ? (
+            <div className="text-page-body">
+              <MarkedText text={text} notes={notes.filter((x) => x.page === i + 1)} selected={selected} onPick={onPick} />
+            </div>
+          ) : <p className="faint small">No text on this {word?.toLowerCase() ?? 'page'}.</p>}
         </article>
       ))}
     </div>

@@ -11,7 +11,7 @@ export type Route =
   | { name: 'help'; section: string | null }
   | { name: 'settings'; section?: string | null }
   | { name: 'viewer'; id: number; page?: number | null; back?: string | null }
-  | { name: 'upload'; moduleId: number | null; materialIds?: number[]; quizId?: number | null; extend?: boolean }
+  | { name: 'upload'; moduleId: number | null; materialIds?: number[]; quizId?: number | null; extend?: boolean; page?: number | null }
 
 export function parseHash(hash: string): Route {
   const h = hash.replace(/^#\/?/, '')
@@ -50,7 +50,8 @@ export function parseHash(hash: string): Route {
           .map((x) => num(x))
           .filter((x): x is number => x !== null),
         quizId: num(q.get('quiz')),
-        extend: q.get('extend') === '1'
+        extend: q.get('extend') === '1',
+        page: num(q.get('page'))
       }
     default:
       return { name: 'dashboard' }
@@ -95,6 +96,7 @@ export function href(r: Route): string {
       if (r.materialIds?.length) q.set('materials', r.materialIds.join(','))
       if (r.quizId) q.set('quiz', String(r.quizId))
       if (r.extend) q.set('extend', '1')
+      if (r.page) q.set('page', String(r.page))
       const s = q.toString()
       return `#/upload${s ? `?${s}` : ''}`
     }

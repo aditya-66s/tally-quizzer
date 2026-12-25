@@ -2,6 +2,8 @@ import type { SVGProps } from 'react'
 
 const paths = {
   plus: 'M12 5v14M5 12h14',
+  highlight: 'M4 20h7M14.5 4.5l5 5L10 19H5v-5l9.5-9.5Z',
+  note: 'M5 4h14v12l-4 4H5V4Zm10 16v-4h4M8 9h8M8 13h5',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4m8-4v4',
   search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Zm4.6-1.9L20 20',
   bolt: 'M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z',

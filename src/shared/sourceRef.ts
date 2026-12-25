@@ -64,3 +64,36 @@ export function splitPages(text: string): { word: 'Page' | 'Slide' | null; pages
   })
   return { word: marks[0][1] as 'Page' | 'Slide', pages }
 }
+
+/**
+ * Quiz me on this page: a material's source cut to one page or slide, or null when the material
+ * has no pages or that page has no text.
+ */
+export function onlyPageOf<T extends { name: string; chars: number; text: string }>(source: T, page: number): T | null {
+  const { word, pages } = splitPages(source.text)
+  const text = word ? pages[page - 1] : undefined
+  if (!word || text === undefined || !text.trim()) return null
+  return { ...source, name: `${source.name}, ${word.toLowerCase()} ${page}`, chars: text.length, text }
+}
+
+/** What to ask Claude Desktop for to make a quiz with Tally's tools. */
+export function makeWithClaudePrompt(o: {
+  moduleName: string
+  count: number
+  format: 'choice' | 'mixed' | 'written'
+  materials: string[]
+  page: number | null
+}): string {
+  const kind = o.format === 'choice' ? 'multiple-choice' : o.format === 'written' ? 'written-answer' : 'mixed'
+  const from =
+    o.page && o.materials.length === 1
+      ? ` from page ${o.page} of “${o.materials[0]}” only (the text after [Page ${o.page}] or [Slide ${o.page}] and before the next one)`
+      : o.materials.length
+        ? ` from ${o.materials.map((m) => `“${m}”`).join(', ')}`
+        : ''
+  return (
+    `Use Tally to make a ${o.count}-question ${kind} quiz for ${o.moduleName}${from}` +
+    (o.format === 'mixed' ? `. Include about ${Math.max(1, Math.round(o.count / 4))} written questions with mark schemes.` : '.') +
+    ' Save it to Tally when it’s ready.'
+  )
+}

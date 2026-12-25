@@ -23,7 +23,7 @@ const SYNCED_TABLES_V6 = [
 ] as const
 
 /** Every table whose contents sync. Settings stay on each computer. */
-export const SYNCED_TABLES = [...SYNCED_TABLES_V6, 'quiz_assets', 'presets'] as const
+export const SYNCED_TABLES = [...SYNCED_TABLES_V6, 'quiz_assets', 'presets', 'material_notes'] as const
 
 /** SQL for the triggers that tell sync a table has changed. */
 function clockTriggers(table: string): string {
@@ -426,6 +426,28 @@ export const MIGRATIONS: ((db: Database.Database) => void)[] = [
         updated_at TEXT NOT NULL
       );
       ${syncedTable('presets')}
+    `)
+  },
+  // 12: highlights and notes on a material's pages, with what Claude explained about them.
+  (db) => {
+    db.exec(`
+      CREATE TABLE material_notes (
+        id INTEGER PRIMARY KEY,
+        uid TEXT,
+        material_id INTEGER NOT NULL REFERENCES materials(id) ON DELETE CASCADE,
+        page INTEGER NOT NULL,
+        quote TEXT NOT NULL,
+        rects_json TEXT,
+        colour TEXT NOT NULL DEFAULT 'yellow',
+        note TEXT,
+        question TEXT,
+        answer TEXT,
+        answered_by TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX material_notes_material ON material_notes(material_id, page);
+      ${syncedTable('material_notes')}
     `)
   }
 ]

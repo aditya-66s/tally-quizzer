@@ -18,6 +18,19 @@ const flag = (name) => {
 
 // Tally must allow only its own marking tools and no built-in tools.
 if (!args.includes('-p') || !args.includes('--strict-mcp-config') || flag('--tools') !== '') result(true, `unexpected arguments: ${args.join(' ')}`, 2)
+// A question with no tools at all (Explain this): answer from the prompt alone.
+if (!args.includes('--allowedTools')) {
+  const asked = await new Promise((resolve) => {
+    let text = ''
+    process.stdin.setEncoding('utf8')
+    process.stdin.on('data', (d) => (text += d))
+    process.stdin.on('end', () => resolve(text))
+  })
+  const passage = /<passage>\n([\s\S]*?)\n<\/passage>/.exec(asked)?.[1] ?? ''
+  const question = /\nQuestion: (.*)$/.exec(asked)?.[1] ?? ''
+  if (!passage || /<page>/.test(asked) === false) result(true, 'no passage in the prompt', 1)
+  result(false, `**${question}** In short: ${passage}`)
+}
 const allowed = (flag('--allowedTools') ?? '').split(',')
 if (allowed.sort().join() !== 'mcp__tally__save_marking,mcp__tally__unmarked_answers') result(true, `unexpected tools: ${allowed}`, 2)
 

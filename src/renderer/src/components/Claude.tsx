@@ -1,3 +1,4 @@
+import { makeWithClaudePrompt } from "../../../shared/sourceRef";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { presetName } from '../../../shared/presets'
 import type {
@@ -482,9 +483,14 @@ export function ClaudeSettings() {
 export function MakeWithClaude({
   moduleId,
   moduleName,
+  preselected = [],
+  page = null,
 }: {
   moduleId: number;
   moduleName: string;
+  preselected?: number[];
+  /** Quiz me on this page: a page of the one preselected material. */
+  page?: number | null;
 }) {
   const { status, error, reload, set } = useClaudeStatus();
   const [connecting, setConnecting] = useState(false);
@@ -498,7 +504,11 @@ export function MakeWithClaude({
     api("materials:list", { moduleId })
       .then((list) => {
         setMaterials(list);
-        setPicked(list.filter((m) => m.usedBy === 0).map((m) => m.id));
+        setPicked(
+          preselected.length
+            ? list.filter((m) => preselected.includes(m.id)).map((m) => m.id)
+            : list.filter((m) => m.usedBy === 0).map((m) => m.id),
+        );
       })
       .catch(() => setMaterials([]));
   }, [moduleId]);
@@ -541,21 +551,13 @@ export function MakeWithClaude({
   }
 
   const chosen = (materials ?? []).filter((m) => picked.includes(m.id));
-  const kind =
-    format === "choice"
-      ? "multiple-choice"
-      : format === "written"
-        ? "written-answer"
-        : "mixed";
-  const prompt =
-    `Use Tally to make a ${count}-question ${kind} quiz for ${moduleName}` +
-    (chosen.length
-      ? ` from ${chosen.map((m) => `“${m.label}”`).join(", ")}`
-      : "") +
-    (format === "mixed"
-      ? `. Include about ${Math.max(1, Math.round(count / 4))} written questions with mark schemes.`
-      : ".") +
-    " Save it to Tally when it’s ready.";
+  const prompt = makeWithClaudePrompt({
+    moduleName,
+    count,
+    format,
+    materials: chosen.map((m) => m.label),
+    page,
+  });
 
   return (
     <>
